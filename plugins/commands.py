@@ -447,7 +447,7 @@ async def start(client, message):
                             video=file_id,
                             caption=f_caption,
                             video_cover=cover,
-                            protect_content=settings.get('file_secure', PROTECT_CONTENT),
+                            protect_content=True,
                             reply_markup=InlineKeyboardMarkup(btn)
                         )
                     else:
@@ -455,7 +455,7 @@ async def start(client, message):
                             chat_id=message.from_user.id,
                             file_id=file_id,
                             caption=f_caption,
-                            protect_content=settings.get('file_secure', PROTECT_CONTENT),
+                            protect_content=True,
                             reply_markup=InlineKeyboardMarkup(btn)
                         )
                     send_allfiles.append(msg)
@@ -492,14 +492,14 @@ async def start(client, message):
                         chat_id=message.from_user.id,
                         video=file_id,
                         video_cover=cover,
-                        protect_content=settings.get('file_secure', PROTECT_CONTENT),
+                        protect_content=True,
                         reply_markup=InlineKeyboardMarkup(btn)
                     )
                 else:
                     msg = await client.send_cached_media(
                         chat_id=message.from_user.id,
                         file_id=file_id,
-                        protect_content=settings.get('file_secure', PROTECT_CONTENT),
+                        protect_content=True,
                         reply_markup=InlineKeyboardMarkup(btn)
                     )
 
@@ -553,7 +553,7 @@ async def start(client, message):
                 video=file_id,
                 caption=f_caption,
                 video_cover=cover,
-                protect_content=settings.get('file_secure', PROTECT_CONTENT),
+                protect_content=True,
                 reply_markup=InlineKeyboardMarkup(btn)
             )
         else:
@@ -561,7 +561,7 @@ async def start(client, message):
                 chat_id=message.from_user.id,
                 file_id=file_id,
                 caption=f_caption,
-                protect_content=settings.get('file_secure', PROTECT_CONTENT),
+                protect_content=True,
                 reply_markup=InlineKeyboardMarkup(btn)
             )
         
