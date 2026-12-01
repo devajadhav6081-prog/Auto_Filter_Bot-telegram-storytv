@@ -254,7 +254,55 @@ class Database:
         return user_data
     async def update_user(self, user_data):
         self._prem_cache.pop(user_data.get("id"), None)
+        user_data = dict(user_data)
+        # A new Prime activation/renewal starts a fresh rolling 24-hour quota.
+        if user_data.get("expiry_time") is not None:
+            user_data["prime_started_at"] = datetime.datetime.now()
+            user_data["prime_quota_period"] = 0
+            user_data["prime_quota_count"] = 0
         await self.users.update_one({"id": user_data["id"]}, {"$set": user_data}, upsert=True)
+
+    async def consume_prime_file_quota(self, user_id):
+        """Atomically reserve one Prime file slot in the current 24-hour period."""
+        user_id = int(user_id)
+        user = await self.get_user(user_id)
+        if not user:
+            return False, 0, 0
+
+        started = user.get("prime_started_at")
+        if not isinstance(started, datetime.datetime):
+            started = datetime.datetime.now()
+            await self.users.update_one(
+                {"id": user_id, "prime_started_at": {"$exists": False}},
+                {"$set": {
+                    "prime_started_at": started,
+                    "prime_quota_period": 0,
+                    "prime_quota_count": 0
+                }}
+            )
+            user = await self.get_user(user_id)
+            started = user.get("prime_started_at", started)
+
+        now = datetime.datetime.now(started.tzinfo) if started.tzinfo else datetime.datetime.now()
+        period = max(0, int((now - started).total_seconds() // 86400))
+        limit = 3 if period == 0 else 2
+
+        # Reset the counter once when the user's activation-relative 24-hour period changes.
+        await self.users.update_one(
+            {"id": user_id, "prime_quota_period": {"$ne": period}},
+            {"$set": {"prime_quota_period": period, "prime_quota_count": 0}}
+        )
+        result = await self.users.update_one(
+            {
+                "id": user_id,
+                "prime_quota_period": period,
+                "prime_quota_count": {"$lt": limit}
+            },
+            {"$inc": {"prime_quota_count": 1}}
+        )
+        current = await self.get_user(user_id)
+        used = int((current or {}).get("prime_quota_count", 0))
+        return bool(result.modified_count), used, limit
   
     async def get_notcopy_user(self, user_id):
         user_id = int(user_id)
