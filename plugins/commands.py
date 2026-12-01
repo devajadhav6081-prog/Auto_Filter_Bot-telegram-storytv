@@ -37,7 +37,7 @@ async def check_prime_download_quota(client, user_id: int):
         await client.send_message(
             chat_id=user_id,
             text=(
-                f"⭐ Prime daily limit complete ({limit}/{limit}).\\n"
+                f"⭐ Prime daily limit complete ({limit}/{limit}). "
                 "Next file slots will be available after the next 24-hour period."
             )
         )
