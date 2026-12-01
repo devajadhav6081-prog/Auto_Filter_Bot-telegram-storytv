@@ -31,6 +31,19 @@ logger = logging.getLogger(__name__)
 BATCH_FILES = {}
 REQUEST_INVITE_LINK_CACHE: dict[int, str] = {}
 
+async def check_prime_download_quota(client, user_id: int):
+    allowed, used, limit = await db.consume_prime_file_quota(user_id)
+    if not allowed:
+        await client.send_message(
+            chat_id=user_id,
+            text=(
+                f"⭐ Prime daily limit complete ({limit}/{limit}).\\n"
+                "Next file slots will be available after the next 24-hour period."
+            )
+        )
+    return allowed
+
+
 async def notify_daily_file_status(client, user_id: int):
     count = await db.increment_daily_file_count(user_id)
     if count <= 3:
@@ -423,6 +436,8 @@ async def start(client, message):
                 send_allfiles = []
                 cover = None
                 for file in files:
+                    if is_premium and not await check_prime_download_quota(client, user_id):
+                        break
                     file_id = file.file_id
                     files_ = await get_file_details(file_id)
                     files1 = files_[0]
@@ -486,6 +501,8 @@ async def start(client, message):
                     if COVERX:
                         cover = details[0].cover if details[0].cover else None
                     is_video = details[0].file_type == 'video'
+                if is_premium and not await check_prime_download_quota(client, user_id):
+                    return
                 btn = await stream_buttons(message.from_user.id, file_id)
                 if is_video:
                     msg = await client.send_video(
@@ -546,6 +563,8 @@ async def start(client, message):
                 f_caption = clean_filename(files.file_name)
         if f_caption is None:
             f_caption = clean_filename(files.file_name)
+        if is_premium and not await check_prime_download_quota(client, user_id):
+            return
         btn = await stream_buttons(message.from_user.id, file_id)
         if files.file_type == 'video':
             msg = await client.send_video(
