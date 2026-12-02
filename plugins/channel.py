@@ -98,6 +98,8 @@ SEPARATORS_REGEX = re.compile(r'[_\.\-]+')
 MEDIA_FILTER = filters.document | filters.video | filters.audio
 locks = defaultdict(asyncio.Lock)
 pending_updates = {}
+# Temporarily disable manual poster/photo uploads until explicitly re-enabled.
+PHOTO_UPLOAD_ENABLED = False
 error_tmdb = False
 
 def clean_mentions_links(text: str) -> str:
@@ -274,7 +276,10 @@ async def media_handler(client, message):
 
 @Client.on_message(filters.chat(CHANNELS) & filters.photo)
 async def poster_handler(client, message):
-    """Attach the next uploaded poster to the newest movie waiting for one."""
+    """Manual poster uploads are paused until PHOTO_UPLOAD_ENABLED is enabled."""
+    if not PHOTO_UPLOAD_ENABLED:
+        logger.info("Photo upload ignored: manual poster uploads are temporarily disabled.")
+        return
     try:
         if not message.photo:
             return
@@ -407,15 +412,16 @@ async def _process_with_lock(client, filename, caption, media_info, base_name, p
             "is_photo": False,
             "error_tmdb": error_tmdb,
             "is_backdrop": details.get("backdrop_url"),
-            "manual_poster_required": True,
-            "pending_poster": True,
+            "manual_poster_required": False,
+            "pending_poster": False,
             "poster_file_id": None,
             "created_at": datetime.now()
         }
         try:
             await db.movie_updates.insert_one(movie_doc)
-            logger.info("Movie '%s' saved; waiting for its manually uploaded poster.", base_name)
+            logger.info("Movie '%s' saved; publishing without waiting for a manual poster.", base_name)
             movie_doc = await db.movie_updates.find_one({"_id": base_name})
+            await send_movie_update(client, base_name)
         except DuplicateKeyError:
             movie_doc = await db.movie_updates.find_one({"_id": base_name})
             if movie_doc:
@@ -454,17 +460,16 @@ async def _process_with_lock(client, filename, caption, media_info, base_name, p
             {"_id": base_name},
             {"$push": {"files": file_data},
              "$set": {
-                 "manual_poster_required": True,
-                 "pending_poster": True,
-                 "poster_file_id": None,
-                 "poster_message_id": None,
+                 "manual_poster_required": False,
+                 "pending_poster": False,
                  "created_at": datetime.now(),
                  "message_id": None,
                  "is_photo": False
              }}
         )
         movie_doc["files"].append(file_data)
-        logger.info("New file added to '%s'; waiting for its manually uploaded poster.", base_name)
+        logger.info("New file added to '%s'; updating channel announcement without a manual poster.", base_name)
+        schedule_update(client, base_name)
 
 async def send_movie_update(client, base_name):
     max_retries = 3
@@ -483,7 +488,7 @@ async def send_movie_update(client, base_name):
             ]])
             # New uploads require the poster uploaded manually after the movie.
             # Existing legacy records keep their previous TMDB/IMDb poster behavior.
-            if movie_doc.get("manual_poster_required"):
+            if movie_doc.get("manual_poster_required") and PHOTO_UPLOAD_ENABLED:
                 poster_file_id = movie_doc.get("poster_file_id")
                 if not poster_file_id:
                     logger.info("Skipping channel post for '%s': waiting for poster.", base_name)
