@@ -98,8 +98,8 @@ SEPARATORS_REGEX = re.compile(r'[_\.\-]+')
 MEDIA_FILTER = filters.document | filters.video | filters.audio
 locks = defaultdict(asyncio.Lock)
 pending_updates = {}
-# Temporarily disable manual poster/photo uploads until explicitly re-enabled.
-PHOTO_UPLOAD_ENABLED = False
+# Manual poster/photo uploads are enabled: each new movie waits for its uploaded photo.
+PHOTO_UPLOAD_ENABLED = True
 error_tmdb = False
 
 def clean_mentions_links(text: str) -> str:
@@ -412,16 +412,16 @@ async def _process_with_lock(client, filename, caption, media_info, base_name, p
             "is_photo": False,
             "error_tmdb": error_tmdb,
             "is_backdrop": details.get("backdrop_url"),
-            "manual_poster_required": False,
-            "pending_poster": False,
+            "manual_poster_required": True,
+            "pending_poster": True,
             "poster_file_id": None,
+            "poster_message_id": None,
             "created_at": datetime.now()
         }
         try:
             await db.movie_updates.insert_one(movie_doc)
-            logger.info("Movie '%s' saved; publishing without waiting for a manual poster.", base_name)
+            logger.info("Movie '%s' saved; waiting for its uploaded photo before publishing.", base_name)
             movie_doc = await db.movie_updates.find_one({"_id": base_name})
-            await send_movie_update(client, base_name)
         except DuplicateKeyError:
             movie_doc = await db.movie_updates.find_one({"_id": base_name})
             if movie_doc:
@@ -458,15 +458,14 @@ async def _process_with_lock(client, filename, caption, media_info, base_name, p
         await db.movie_updates.update_one(
             {"_id": base_name},
             {"$push": {"files": file_data},
-             "$set": {
-                 "manual_poster_required": False,
-                 "pending_poster": False,
-                 "created_at": datetime.now()
-             }}
+             "$set": {"created_at": datetime.now()}}
         )
         movie_doc["files"].append(file_data)
-        logger.info("New file added to '%s'; updating channel announcement without a manual poster.", base_name)
-        schedule_update(client, base_name)
+        if movie_doc.get("pending_poster"):
+            logger.info("New file added to '%s'; still waiting for its uploaded photo.", base_name)
+        else:
+            logger.info("New file added to '%s'; updating its existing channel announcement.", base_name)
+            schedule_update(client, base_name)
 
 async def send_movie_update(client, base_name):
     max_retries = 3
