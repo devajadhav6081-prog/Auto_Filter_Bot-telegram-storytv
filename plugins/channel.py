@@ -503,7 +503,7 @@ async def send_movie_update(client, base_name):
                 is_photo = True
             # Keep legacy auto-post poster behavior unchanged.
             elif movie_doc.get("poster_url") and not LINK_PREVIEW:
-                resized_poster = await fetch_image(movie_doc["poster_url"], size)
+                resized_poster = await fetch_image(movie_doc["poster_url"])
                 if resized_poster:
                     msg = await client.send_photo(
                         chat_id=MOVIE_UPDATE_CHANNEL,
