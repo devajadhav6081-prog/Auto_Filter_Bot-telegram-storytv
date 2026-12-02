@@ -884,11 +884,26 @@ async def cb_handler(client: Client, query: CallbackQuery):
 
 
     elif query.data.startswith("autofilter_delete"):
+        # Clear channel posts and MongoDB poster IDs before dropping indexed files.
+        try:
+            if not hasattr(db, "movie_updates"):
+                db.movie_updates = db.db.movie_updates
+            async for movie_doc in db.movie_updates.find({}):
+                post_id = movie_doc.get("message_id")
+                if post_id:
+                    try:
+                        from plugins.channel import MOVIE_UPDATE_CHANNEL
+                        await client.delete_messages(MOVIE_UPDATE_CHANNEL, post_id)
+                    except Exception:
+                        logger.exception("Could not delete movie post during full index cleanup: %s", movie_doc.get("_id"))
+            await db.movie_updates.delete_many({})
+        except Exception:
+            logger.exception("Could not clear movie poster metadata during full index cleanup")
         await Media.collection.drop()
-        if MULTIPLE_DB:    
+        if MULTIPLE_DB:
             await Media2.collection.drop()
         await query.answer("Eᴠᴇʀʏᴛʜɪɴɢ's Gᴏɴᴇ")
-        await query.message.edit('ꜱᴜᴄᴄᴇꜱꜱꜰᴜʟʟʏ ᴅᴇʟᴇᴛᴇᴅ ᴀʟʟ ɪɴᴅᴇxᴇᴅ ꜰɪʟᴇꜱ ✅')
+        await query.message.edit('ꜱᴜᴄᴄᴇꜱꜱғᴜʟʟʏ ᴅᴇʟᴇᴛᴇᴅ ᴀʟʟ ɪɴᴅᴇxᴇᴅ ғɪʟᴇꜱ ✅')
 
     elif query.data.startswith("checksub"):
         try:
