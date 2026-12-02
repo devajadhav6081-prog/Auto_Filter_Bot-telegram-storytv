@@ -435,7 +435,8 @@ async def _process_with_lock(client, filename, caption, media_info, base_name, p
                 schedule_update(client, base_name)
     else:
         if any(f["filename"] == filename for f in movie_doc["files"]):
-            # Migrate old-channel records to the single active Auto Post channel.
+            # A duplicate source upload must never create another announcement.
+            # Only recover a post when this record has no saved message_id.
             if movie_doc.get("extra_message_id"):
                 await db.movie_updates.update_one(
                     {"_id": base_name},
@@ -448,23 +449,19 @@ async def _process_with_lock(client, filename, caption, media_info, base_name, p
                         "extra_is_photo": ""
                     }}
                 )
-            else:
-                # Existing message_id belongs to the previous channel.
-                await db.movie_updates.update_one(
-                    {"_id": base_name},
-                    {"$set": {"message_id": None, "is_photo": False}}
-                )
+            elif not movie_doc.get("message_id"):
                 await send_movie_update(client, base_name)
             return
+
+        # Preserve the existing channel message so the debounced updater edits
+        # it in place instead of publishing a second post for each new quality.
         await db.movie_updates.update_one(
             {"_id": base_name},
             {"$push": {"files": file_data},
              "$set": {
                  "manual_poster_required": False,
                  "pending_poster": False,
-                 "created_at": datetime.now(),
-                 "message_id": None,
-                 "is_photo": False
+                 "created_at": datetime.now()
              }}
         )
         movie_doc["files"].append(file_data)
