@@ -8,6 +8,8 @@ from Script import script
 import aiohttp
 import asyncio
 import logging
+import os
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -38,14 +40,20 @@ async def check_expired_premium(client):
         await sleep(60)
 
 async def keep_alive():
-    """Keep bot alive by sending periodic pings."""
+    """Ping the public Render URL, never the local 0.0.0.0 bind address."""
+    ping_url = os.getenv("RENDER_EXTERNAL_URL") or URL
+    hostname = (urlparse(ping_url).hostname or "").lower()
+    if hostname in {"0.0.0.0", "127.0.0.1", "localhost", "::"}:
+        logger.warning("Keep-alive ping disabled: no public URL configured (URL resolves to %s). Set RENDER_EXTERNAL_URL.", hostname)
+        return
+
     async with aiohttp.ClientSession() as session:
         while True:
             await asyncio.sleep(298)
             try:
-                async with session.get(URL) as resp:
+                async with session.get(ping_url) as resp:
                     if resp.status != 200:
                         logger.info(f"⚠️ Ping Error! Status: {resp.status}")
             except Exception as e:
-                logger.info(f"❌ Ping Failed: {e}")           
+                logger.info(f"❌ Ping Failed: {e}")
 
