@@ -962,6 +962,42 @@ async def cb_handler(client: Client, query: CallbackQuery):
                     if result.deleted_count:
                         logger.info(
                             f'ꜰɪʟᴇ ꜰᴏᴜɴᴅ ꜰᴏʀ ʏᴏᴜʀ ǫᴜᴇʀʏ {keyword}! ꜱᴜᴄᴄᴇꜱꜱꜰᴜʟʟʏ ᴅᴇʟᴇᴛᴇᴅ {file_name} ꜰʀᴏᴍ ᴅᴀᴛᴀʙᴀꜱᴇ.')
+                    if result.deleted_count:
+                        # Remove deleted qualities from the movie announcement record.
+                        try:
+                            if not hasattr(db, "movie_updates"):
+                                db.movie_updates = db.db.movie_updates
+                            def _name_key(value):
+                                return re.sub(r"[^a-z0-9]+", " ", (value or "").lower()).strip()
+                            async for movie_doc in db.movie_updates.find({"files.filename": {"$exists": True}}):
+                                removed_names = [
+                                    item.get("filename") for item in movie_doc.get("files", [])
+                                    if _name_key(item.get("filename")) == _name_key(file_name)
+                                ]
+                                if not removed_names:
+                                    continue
+                                await db.movie_updates.update_one(
+                                    {"_id": movie_doc["_id"]},
+                                    {"$pull": {"files": {"filename": {"$in": removed_names}}}}
+                                )
+                                updated_doc = await db.movie_updates.find_one({"_id": movie_doc["_id"]})
+                                if updated_doc and not updated_doc.get("files"):
+                                    post_id = updated_doc.get("message_id")
+                                    if post_id:
+                                        try:
+                                            from plugins.channel import MOVIE_UPDATE_CHANNEL
+                                            await client.delete_messages(MOVIE_UPDATE_CHANNEL, post_id)
+                                        except Exception:
+                                            logger.exception("Could not delete empty movie post: %s", movie_doc["_id"])
+                                    await db.movie_updates.delete_one({"_id": movie_doc["_id"]})
+                                elif updated_doc:
+                                    try:
+                                        from plugins.channel import update_movie_message
+                                        await update_movie_message(client, movie_doc["_id"])
+                                    except Exception:
+                                        logger.exception("Could not refresh movie post after bulk deletion: %s", movie_doc["_id"])
+                        except Exception:
+                            logger.exception("Movie/poster cleanup failed for bulk-deleted file: %s", file_name)
                     deleted += 1
                     if deleted % 20 == 0:
                         await query.message.edit_text(f"<b>ᴘʀᴏᴄᴇꜱꜱ ꜱᴛᴀʀᴛᴇᴅ ꜰᴏʀ ᴅᴇʟᴇᴛɪɴɢ ꜰɪʟᴇꜱ ꜰʀᴏᴍ ᴅʙ. ꜱᴜᴄᴄᴇꜱꜱꜰᴜʟʟʏ ᴅᴇʟᴇᴛᴇᴅ {str(deleted)} ꜰɪʟᴇꜱ ꜰʀᴏᴍ ᴅʙ ꜰᴏʀ ʏᴏᴜʀ ǫᴜᴇʀʏ {keyword} !\n\nᴘʟᴇᴀꜱᴇ ᴡᴀɪᴛ...</b>")
