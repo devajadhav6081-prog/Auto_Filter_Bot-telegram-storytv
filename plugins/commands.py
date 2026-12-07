@@ -386,11 +386,6 @@ async def start(client, message):
                         if not isinstance(verify, str) or not verify.startswith(("https://", "http://")):
                             logger.error("Shortener returned an invalid verification URL; using bot deep link.")
                             verify = original_verify_link
-                        retry_link = (
-                            f"https://telegram.me/{temp.U_NAME}?start=retryall_{grp_id}_{file_id}"
-                            if message.command[1].startswith('allfiles')
-                            else f"https://telegram.me/{temp.U_NAME}?start=retry_{grp_id}_{file_id}"
-                        )
                         buttons = [[
                             InlineKeyboardButton(text="♻️ ᴄʟɪᴄᴋ ʜᴇʀᴇ ᴛᴏ ᴠᴇʀɪꜰʏ ♻️", url=verify)
                         ], [
@@ -398,8 +393,6 @@ async def start(client, message):
                                 text="⁉️ ʜᴏᴡ ᴛᴏ ᴠᴇʀɪꜰʏ ⁉️",
                                 url="https://t.me/verify_kaise_kare_storyTV/3"
                             )
-                        ], [
-                            InlineKeyboardButton(text="🔄 ᴛʀʏ ᴀɢᴀɪɴ 🔄", url=retry_link)
                         ]]
                         n=await m.reply_text(
                             text=(
