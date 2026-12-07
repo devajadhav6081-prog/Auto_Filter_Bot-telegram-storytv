@@ -398,13 +398,13 @@ async def start(client, message):
                         buttons = [[
                             InlineKeyboardButton(text="♻️ ᴄʟɪᴄᴋ ʜᴇʀᴇ ᴛᴏ ᴠᴇʀɪꜰʏ ♻️", url=verify)
                         ], [
+                            InlineKeyboardButton(
+                                text="⁉️ ʜᴏᴡ ᴛᴏ ᴠᴇʀɪꜰʏ ⁉️",
+                                url="https://t.me/verify_kaise_kare_storyTV/3"
+                            )
+                        ], [
                             InlineKeyboardButton(text="🔄 ᴛʀʏ ᴀɢᴀɪɴ 🔄", url=retry_link)
                         ]]
-                        howtodownload = settings.get('tutorial', TUTORIAL)
-                        if isinstance(howtodownload, str) and howtodownload.startswith(("https://", "http://")):
-                            buttons.append([
-                                InlineKeyboardButton(text="⁉️ ʜᴏᴡ ᴛᴏ ᴠᴇʀɪꜰʏ ⁉️", url=howtodownload)
-                            ])
                         n=await m.reply_text(
                             text=(
                                 "🎁 3/3 ғʀᴇᴇ ꜰɪʟᴇꜱ ᴜꜱᴇᴅ!\n"
