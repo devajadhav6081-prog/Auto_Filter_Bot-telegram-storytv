@@ -101,25 +101,21 @@ async def start(client, message):
                 msg = script.THIRDT_VERIFY_COMPLETE_TEXT
             else:
                 msg = script.SECOND_VERIFY_COMPLETE_TEXT if key == "second_time_verified" else script.VERIFY_COMPLETE_TEXT
-            if message.command[1].startswith('sendall'):
-                verifiedfiles = f"https://telegram.me/{temp.U_NAME}?start=retryall_{grp_id}_{file_id}"
-            else:
-                verifiedfiles = f"https://telegram.me/{temp.U_NAME}?start=retry_{grp_id}_{file_id}"
             await client.send_message(settings['log'], script.VERIFIED_LOG_TEXT.format(m.from_user.mention, user_id, datetime.now(TZ).strftime('%d %B %Y'), num))
-            btn = [[
-                InlineKeyboardButton("♻️ ᴛʀʏ ᴀɢᴀɪɴ ♻️", url=verifiedfiles),
-            ]]
-            reply_markup = InlineKeyboardMarkup(btn)
-            dlt=await m.reply_photo(
+            await m.reply_photo(
                 photo=(VERIFY_IMG),
                 caption=msg.format(message.from_user.mention, get_readable_time(TWO_VERIFY_GAP)),
-                reply_markup=reply_markup,
                 parse_mode=enums.ParseMode.HTML
             )
 
-            await asyncio.sleep(300)
-            await dlt.delete()
-            return         
+            # Verification is complete: continue this same request into the
+            # normal delivery flow instead of asking the user to press Try Again.
+            delivery_data = (
+                f"allfiles_{grp_id}_{file_id}"
+                if message.command[1].startswith('sendall')
+                else f"file_{grp_id}_{file_id}"
+            )
+            message.command = ["start", delivery_data]         
         if message.chat.type in [enums.ChatType.GROUP, enums.ChatType.SUPERGROUP]:
             buttons = [[
                         InlineKeyboardButton('❤️ ᴀᴅᴅ ᴍᴇ ᴛᴏ ʏᴏᴜʀ ɢʀᴏᴜᴘ ❤️', url=f'http://t.me/{temp.U_NAME}?startgroup=true')
