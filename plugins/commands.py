@@ -252,6 +252,23 @@ async def start(client, message):
                 await client.send_message(user_id, script.REFER_CONGRATS_ALRT.format(message.from_user.mention))
             return
 
+        if len(message.command) == 2 and message.command[1] in ["primefeatures"]:
+            buttons = [[
+                        InlineKeyboardButton(
+                            "⭐ ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ ɴᴏᴡ",
+                            url=f"https://t.me/{temp.U_NAME}?start=primefeatures"
+                        )
+                      ],[
+                        InlineKeyboardButton("❌ ᴄʟᴏꜱᴇ ❌", callback_data="close_data", style=enums.ButtonStyle.DANGER)
+                      ]]
+            await message.reply_text(
+                text=script.BPREMIUM_TXT,
+                reply_markup=InlineKeyboardMarkup(buttons),
+                parse_mode=enums.ParseMode.HTML,
+                disable_web_page_preview=True
+            )
+            return
+
         if len(message.command) == 2 and message.command[1] in ["premium"]:
             buttons = [[
                         InlineKeyboardButton('📲 ꜱᴇɴᴅ ᴘᴀʏᴍᴇɴᴛ ꜱᴄʀᴇᴇɴꜱʜᴏᴛ', url=OWNER_LNK)
