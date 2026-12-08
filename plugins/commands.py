@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 BATCH_FILES = {}
 REQUEST_INVITE_LINK_CACHE: dict[int, str] = {}
+VERIFY_MENU_CACHE = {}
 
 async def check_prime_download_quota(client, user_id: int):
     allowed, used, limit = await db.consume_prime_file_quota(user_id)
@@ -64,6 +65,65 @@ async def notify_daily_file_status(client, user_id: int):
             "ɴᴇxᴛ ғʀᴇᴇ ғɪʟᴇꜱ ᴡɪʟʟ ʙᴇ ᴀᴠᴀɪʟᴀʙʟᴇ ᴛᴏᴍᴏʀʀᴏᴡ."
         )
     await client.send_message(chat_id=user_id, text=text)
+
+
+@Client.on_callback_query(filters.regex(r"^(show_prime_features|back_to_verify_menu)$"))
+async def verification_premium_menu_callback(client, callback_query):
+    message = callback_query.message
+    user_id = callback_query.from_user.id
+    if not message or message.chat.type != enums.ChatType.PRIVATE:
+        return await callback_query.answer("This menu is available in private chat.", show_alert=True)
+
+    if callback_query.data == "show_prime_features":
+        keyboard = message.reply_markup.inline_keyboard if message.reply_markup else []
+        verify_url = None
+        if keyboard and keyboard[0]:
+            verify_url = getattr(keyboard[0][0], "url", None)
+        if not verify_url:
+            return await callback_query.answer("Verification link unavailable. Please request the file again.", show_alert=True)
+
+        VERIFY_MENU_CACHE[message.id] = {"user_id": user_id, "verify_url": verify_url}
+        buttons = [[
+            InlineKeyboardButton(
+                "⭐ ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ ɴᴏᴡ",
+                url=f"https://t.me/{temp.U_NAME}?start=premium"
+            )
+        ],[
+            InlineKeyboardButton("⬅️ ʙᴀᴄᴋ", callback_data="back_to_verify_menu")
+        ]]
+        await message.edit_text(
+            text=script.BPREMIUM_TXT,
+            reply_markup=InlineKeyboardMarkup(buttons),
+            parse_mode=enums.ParseMode.HTML,
+            disable_web_page_preview=True
+        )
+        return await callback_query.answer()
+
+    cached = VERIFY_MENU_CACHE.get(message.id)
+    if not cached or cached.get("user_id") != user_id:
+        return await callback_query.answer("Verification menu expired. Please request the file again.", show_alert=True)
+
+    buttons = [[
+        InlineKeyboardButton(text="♻️ ᴄʟɪᴄᴋ ʜᴇʀᴇ ᴛᴏ ᴠᴇʀɪꜰʏ ♻️", url=cached["verify_url"])
+    ],[
+        InlineKeyboardButton(
+            text="⁉️ ʜᴏᴡ ᴛᴏ ᴠᴇʀɪꜰʏ ⁉️",
+            url="https://t.me/verify_kaise_kare_storyTV/3"
+        ),
+        InlineKeyboardButton(
+            text="⭐ ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ ⭐",
+            callback_data="show_prime_features"
+        )
+    ]]
+    await message.edit_text(
+        text=(
+            "🎁 3/3 ғʀᴇᴇ ꜰɪʟᴇꜱ ᴜꜱᴇᴅ!\\n"
+            "ᴀɢʟɪ 4 ꜰɪʟᴇꜱ ᴘᴀᴀɴᴇ ᴋᴇ ʟɪʏᴇ ᴠᴇʀɪꜰɪᴄᴀᴛɪᴏɴ ᴘᴜʀᴀ ᴋᴀʀᴇɪɴ."
+        ),
+        reply_markup=InlineKeyboardMarkup(buttons),
+        parse_mode=enums.ParseMode.HTML
+    )
+    await callback_query.answer()
 
 
 @Client.on_message(filters.command("start") & filters.incoming)
@@ -256,7 +316,7 @@ async def start(client, message):
             buttons = [[
                         InlineKeyboardButton(
                             "⭐ ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ ɴᴏᴡ",
-                            url=f"https://t.me/{temp.U_NAME}?start=primefeatures"
+                            url=f"https://t.me/{temp.U_NAME}?start=premium"
                         )
                       ],[
                         InlineKeyboardButton("❌ ᴄʟᴏꜱᴇ ❌", callback_data="close_data", style=enums.ButtonStyle.DANGER)
@@ -412,7 +472,7 @@ async def start(client, message):
                             ),
                             InlineKeyboardButton(
                                 text="⭐ ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ ⭐",
-                                url=f"https://t.me/{temp.U_NAME}?start=premium"
+                                callback_data="show_prime_features"
                             )
                         ]]
                         n=await m.reply_text(
