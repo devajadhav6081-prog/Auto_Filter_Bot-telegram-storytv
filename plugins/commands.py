@@ -392,6 +392,10 @@ async def start(client, message):
                             InlineKeyboardButton(
                                 text="⁉️ ʜᴏᴡ ᴛᴏ ᴠᴇʀɪꜰʏ ⁉️",
                                 url="https://t.me/verify_kaise_kare_storyTV/3"
+                            ),
+                            InlineKeyboardButton(
+                                text="⭐ ʙᴜʏ ᴘʀᴇᴍɪᴜᴍ ⭐",
+                                url=f"https://t.me/{temp.U_NAME}?start=premium"
                             )
                         ]]
                         n=await m.reply_text(
