@@ -521,8 +521,10 @@ class Database:
     async def has_premium_access(self, user_id):
         now_ts = datetime.datetime.now().timestamp()
         cached = self._prem_cache.get(user_id)
-        if cached and (now_ts - cached[1]) < 60:
-            return cached[0]
+        # Cache negative results only. A cached True must never keep an expired
+        # Prime user bypassing the normal daily verification gate.
+        if cached and cached[0] is False and (now_ts - cached[1]) < 60:
+            return False
 
         user_data = await self.get_user(user_id)
         has_access = False
@@ -560,8 +562,9 @@ class Database:
         return expired_users
 
     async def remove_premium_access(self, user_id):
+        self._prem_cache.pop(int(user_id), None)
         return await self.update_one(
-            {"id": user_id}, {"$set": {"expiry_time": None}}
+            {"id": int(user_id)}, {"$set": {"expiry_time": None}}
         )
 
     async def check_trial_status(self, user_id):
