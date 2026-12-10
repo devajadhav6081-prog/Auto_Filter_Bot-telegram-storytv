@@ -1674,11 +1674,12 @@ async def expire_redeem_code(client, message):
         uses = int(expired.get("uses", 0))
         max_uses = int(expired.get("max_uses", 0))
         await message.reply_text(
-            "<b>✅ Redeem Code Expired</b>\\n\\n"
-            f"Code: <code>{code}</code>\\n"
-            f"Used: {uses}/{max_uses}\\n"
-            "Ab koi naya user is code ko redeem nahi kar sakta.\\n"
-            "Pehle se activated Prime memberships par koi asar nahi padega."
+            "<b>✅ Redeem Code Expired</b>\n\n"
+            f"Code: <code>{code}</code>\n"
+            f"Used: {uses}/{max_uses}\n"
+            "Ab koi naya user is code ko redeem nahi kar sakta.\n"
+            f"Revoked Prime memberships: {int(expired.get('revoked_users', 0))}\\n"
+            "Is code se Prime lene wale sabhi users ka Prime turant expire kar diya gaya hai."
         )
     except Exception:
         logger.exception("Could not expire Prime redeem code")
