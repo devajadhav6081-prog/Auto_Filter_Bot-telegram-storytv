@@ -262,22 +262,57 @@ class Database:
             user_data["prime_quota_count"] = 0
         await self.users.update_one({"id": user_data["id"]}, {"$set": user_data}, upsert=True)
 
+    async def create_redeem_code(self, code, created_by):
+        await self.codes.insert_one({
+            "code": str(code).upper(),
+            "duration_days": 7,
+            "max_uses": 5,
+            "uses": 0,
+            "used_by": [],
+            "created_by": int(created_by),
+            "created_at": datetime.datetime.now()
+        })
+        return True
+
+    async def redeem_prime_code(self, code, user_id):
+        """Atomically allow a redeem code to be used by at most five distinct users."""
+        result = await self.codes.update_one(
+            {
+                "code": str(code).upper(),
+                "uses": {"$lt": 5},
+                "used_by": {"$ne": int(user_id)}
+            },
+            {
+                "$inc": {"uses": 1},
+                "$addToSet": {"used_by": int(user_id)}
+            }
+        )
+        return result.modified_count == 1
+
     async def consume_prime_file_quota(self, user_id):
-        """Atomically reserve one Prime file slot in the current 24-hour period."""
+        """Atomically enforce 5 files per activation-relative day and 35 per 7-day plan."""
         user_id = int(user_id)
         user = await self.get_user(user_id)
         if not user:
-            return False, 0, 0
+            return False, 0, 5
+
+        expiry = user.get("expiry_time")
+        if not isinstance(expiry, datetime.datetime):
+            return False, 0, 5
+        now = datetime.datetime.now(expiry.tzinfo) if expiry.tzinfo else datetime.datetime.now()
+        if now > expiry:
+            return False, int(user.get("prime_quota_count", 0)), 5
 
         started = user.get("prime_started_at")
         if not isinstance(started, datetime.datetime):
-            started = datetime.datetime.now()
+            started = now
             await self.users.update_one(
                 {"id": user_id, "prime_started_at": {"$exists": False}},
                 {"$set": {
                     "prime_started_at": started,
                     "prime_quota_period": 0,
-                    "prime_quota_count": 0
+                    "prime_quota_count": 0,
+                    "prime_files_total": 0
                 }}
             )
             user = await self.get_user(user_id)
@@ -285,9 +320,10 @@ class Database:
 
         now = datetime.datetime.now(started.tzinfo) if started.tzinfo else datetime.datetime.now()
         period = max(0, int((now - started).total_seconds() // 86400))
-        limit = 3 if period == 0 else 2
+        total = int(user.get("prime_files_total", 0))
+        if period >= 7 or total >= 35:
+            return False, int(user.get("prime_quota_count", 0)), 5
 
-        # Reset the counter once when the user's activation-relative 24-hour period changes.
         await self.users.update_one(
             {"id": user_id, "prime_quota_period": {"$ne": period}},
             {"$set": {"prime_quota_period": period, "prime_quota_count": 0}}
@@ -296,13 +332,14 @@ class Database:
             {
                 "id": user_id,
                 "prime_quota_period": period,
-                "prime_quota_count": {"$lt": limit}
+                "prime_quota_count": {"$lt": 5},
+                "prime_files_total": {"$lt": 35}
             },
-            {"$inc": {"prime_quota_count": 1}}
+            {"$inc": {"prime_quota_count": 1, "prime_files_total": 1}}
         )
         current = await self.get_user(user_id)
         used = int((current or {}).get("prime_quota_count", 0))
-        return bool(result.modified_count), used, limit
+        return bool(result.modified_count), used, 5
   
     async def get_notcopy_user(self, user_id):
         user_id = int(user_id)
