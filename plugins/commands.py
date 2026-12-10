@@ -37,10 +37,7 @@ async def check_prime_download_quota(client, user_id: int):
     if not allowed:
         await client.send_message(
             chat_id=user_id,
-            text=(
-                f"⭐ Prime daily limit complete ({used}/{limit} today). "
-                "Your Prime plan allows 5 files per day and 35 files total over 7 days."
-            )
+            text=f"⭐ Prime daily limit complete ({used}/{limit} today). Your current plan allows {limit} files per day."
         )
     return allowed
 
@@ -1636,19 +1633,52 @@ async def clean_groups_handler(client, message):
 
 @Client.on_message(filters.command("add_redeem") & filters.user(ADMINS))
 async def add_redeem_code(client, message):
-    code = "PRIME-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
+    if len(message.command) != 3:
+        return await message.reply_text("Usage: /add_redeem USERS DAYS\\nExample: /add_redeem 10 30")
     try:
-        await db.create_redeem_code(code, message.from_user.id)
+        max_uses, duration_days = int(message.command[1]), int(message.command[2])
+        if not (1 <= max_uses <= 10000 and 1 <= duration_days <= 365):
+            raise ValueError("USERS 1-10000 aur DAYS 1-365 ke beech hone chahiye.")
+        code = "PRIME-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
+        await db.create_redeem_code(code, message.from_user.id, max_uses, duration_days)
         await message.reply_text(
-            "<b>🎟️ 7-Day Prime Redeem Code Created</b>\n\n"
-            f"<code>{code}</code>\n\n"
-            "• 5 different users can redeem this code.\n"
-            "• Each user gets 7 days of Prime.\n"
-            "• Maximum 5 downloads per day; 35 files total per user."
+            "<b>🎟️ Prime Redeem Code Created</b>\\n\\n"
+            f"<code>{code}</code>\\n\\n"
+            f"• Redeem users: {max_uses}\\n"
+            f"• Prime validity: {duration_days} days per user\\n"
+            f"• Default limit: 5 files/day ({5 * duration_days} total per user).\\n"
+            "• Per-user daily limit can be changed with /setprimelimit."
         )
+    except ValueError as e:
+        await message.reply_text(f"⚠️ Invalid values: {e}")
     except Exception as e:
         logger.exception("Could not create Prime redeem code")
         await message.reply_text(f"⚠️ Code create nahi hua: {e}")
+
+
+@Client.on_message(filters.command("setprimelimit") & filters.user(ADMINS))
+async def set_prime_daily_limit(client, message):
+    if len(message.command) != 3:
+        return await message.reply_text("Usage: /setprimelimit USER_ID FILES_PER_DAY\\nExample: /setprimelimit 123456789 10")
+    try:
+        target_id, daily_limit = int(message.command[1]), int(message.command[2])
+        if target_id <= 0 or not 1 <= daily_limit <= 1000:
+            raise ValueError("Valid user ID aur daily limit 1-1000 dein.")
+        target = await db.get_user(target_id)
+        if not target or not isinstance(target.get("expiry_time"), datetime):
+            return await message.reply_text("❌ Is user ka active Prime record nahi mila.")
+        duration_days = int(target.get("prime_duration_days", 7))
+        total_limit = duration_days * daily_limit
+        await db.set_prime_daily_limit(target_id, daily_limit, total_limit)
+        await message.reply_text(
+            f"✅ User <code>{target_id}</code> ka Prime limit update ho gaya.\\n"
+            f"Daily: {daily_limit} files\\nTotal membership: {total_limit} files."
+        )
+    except ValueError as e:
+        await message.reply_text(f"⚠️ {e}")
+    except Exception:
+        logger.exception("Could not update Prime daily limit")
+        await message.reply_text("⚠️ Limit update nahi ho payi.")
 
 
 @Client.on_message(filters.command("redeem") & filters.private)
@@ -1668,12 +1698,17 @@ async def redeem_prime_code(client, message):
             return await message.reply_text(
                 "❌ Invalid, already used, or fully redeemed code. Please check the code."
             )
+        duration_days = int(redeemed["duration_days"])
         now = datetime.now()
-        expiry = now + timedelta(days=7)
+        expiry = now + timedelta(days=duration_days)
+        total_limit = 5 * duration_days
         await db.update_user({
             "id": user_id,
             "expiry_time": expiry,
             "prime_started_at": now,
+            "prime_duration_days": duration_days,
+            "prime_daily_limit": 5,
+            "prime_total_limit": total_limit,
             "prime_quota_period": 0,
             "prime_quota_count": 0,
             "prime_files_total": 0,
@@ -1681,10 +1716,10 @@ async def redeem_prime_code(client, message):
             "prime_redeem_code": code
         })
         await message.reply_text(
-            "<b>🎉 Prime Activated Successfully!</b>\n\n"
-            "Validity: 7 days\n"
-            "Daily limit: 5 files\n"
-            "Total membership limit: 35 files."
+            "<b>🎉 Prime Activated Successfully!</b>\\n\\n"
+            f"Validity: {duration_days} days\\n"
+            "Daily limit: 5 files\\n"
+            f"Total membership limit: {total_limit} files."
         )
         await client.send_message(
             PREMIUM_LOGS,
@@ -1695,7 +1730,7 @@ async def redeem_prime_code(client, message):
             f"Code: <code>{code}</code>\n"
             f"Activated: {now.strftime('%d-%m-%Y %H:%M:%S')}\n"
             f"Expires: {expiry.strftime('%d-%m-%Y %H:%M:%S')}\n"
-            "Plan: 7 days | 5 files/day | 35 files total"
+            f"Plan: {duration_days} days | 5 files/day | {total_limit} files total"
         )
     except Exception as e:
         logger.exception("Prime redeem failed for user %s", user_id)
