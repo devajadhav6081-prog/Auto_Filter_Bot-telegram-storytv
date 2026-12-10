@@ -1,125 +1,168 @@
- 
-from datetime import timedelta, datetime
-import pytz
+import logging
+import secrets
 import string
-import random
+from datetime import datetime, timedelta
+
+import pytz
+from pymongo import ReturnDocument
 from pyrogram import Client, filters
-from pyrogram.types import LinkPreviewOptions, InlineKeyboardMarkup, InlineKeyboardButton
+from pyrogram.types import InlineKeyboardMarkup, InlineKeyboardButton, LinkPreviewOptions
+
 from database.users_chats_db import db
 from info import ADMINS, PREMIUM_LOGS, TZ
-from utils import get_seconds, temp
+from utils import temp
 
-REDEEM_CODE = {}
+logger = logging.getLogger(__name__)
 
-def generate_code(length=10):
-    letters_and_digits = string.ascii_letters + string.digits
-    return ''.join(random.choice(letters_and_digits) for _ in range(length))
+GIVEAWAY_DURATION_DAYS = 7
+GIVEAWAY_MAX_USES = 5
+
+
+def generate_code(length=12):
+    alphabet = string.ascii_uppercase + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(length))
+
 
 @Client.on_message(filters.command("add_redeem") & filters.user(ADMINS))
 async def add_redeem_code(client, message):
-    if len(message.command) == 3:
-        try:
-            time = message.command[1]
-            num_codes = int(message.command[2])
-        except ValueError:
-            await message.reply_text("Please provide a valid number of codes to generate.")
-            return
+    """Create one persistent 7-day giveaway code usable by five different users."""
+    code = generate_code()
+    while await db.codes.find_one({"_id": code}):
+        code = generate_code()
 
-        codes = []
-        for _ in range(num_codes):
-            code = generate_code()
-            REDEEM_CODE[code] = time
-            codes.append(code)
+    await db.codes.insert_one({
+        "_id": code,
+        "duration_seconds": GIVEAWAY_DURATION_DAYS * 24 * 60 * 60,
+        "duration_text": f"{GIVEAWAY_DURATION_DAYS} days",
+        "max_uses": GIVEAWAY_MAX_USES,
+        "used_count": 0,
+        "used_by": [],
+        "created_at": datetime.utcnow(),
+    })
 
-        codes_text = '\n'.join(f"➔ <code>/redeem {code}</code>" for code in codes)
-        text = f"""
-            <b>🎉 <u>Gɪғᴛᴄᴏᴅᴇ Gᴇɴᴇʀᴀᴛᴇᴅ ✅</u></b>
-
-            <b> <u>Tᴏᴛᴀʟ ᴄᴏᴅᴇ:</u></b> {num_codes}
-
-            {codes_text}
-
-            <b>⏳ <u>Duration:</u></b> {time}
-
-            🌟<u>𝗥𝗲𝗱𝗲𝗲𝗺 𝗖𝗼𝗱𝗲 𝗜𝗻𝘀𝘁𝗿𝘂𝗰𝘁𝗶𝗼𝗻</u>🌟
-
-            <b> <u>Click on the code above</u> to copy it instantly!</b>
-            <b> <u>Send the copied code to the bot</u>\n to unlock your premium features!</b>
-
-            <b>🚀 Enjoy your premium access! 🔥</b>
-            """
-        keyboard = InlineKeyboardMarkup([[InlineKeyboardButton("🔑 Redeem Now 🔥", url=f"https://t.me/{temp.U_NAME}")]])
-        await message.reply_text(text, reply_markup=keyboard)
-    else:
-        await message.reply_text("<b>♻ Usage:\n\n➩ <code>/add_redeem 1min 1</code>,\n➩ <code>/add_redeem 1hour 10</code>,\n➩ <code>/add_redeem 1day 5</code></b>")
+    text = (
+        "<b>🎉 7-DAY PREMIUM GIVEAWAY CODE CREATED!</b>\n\n"
+        f"🔑 <b>Code:</b> <code>{code}</code>\n"
+        f"👥 <b>Allowed users:</b> <code>{GIVEAWAY_MAX_USES}</code>\n"
+        f"⏳ <b>Premium per user:</b> <code>{GIVEAWAY_DURATION_DAYS} days</code>\n"
+        f"📊 <b>Redeemed:</b> <code>0/{GIVEAWAY_MAX_USES}</code>\n\n"
+        "Share this code with five different users. Each user should send:\n"
+        f"<code>/redeem {code}</code>"
+    )
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("🔑 Redeem Now", url=f"https://t.me/{temp.U_NAME}")
+    ]])
+    await message.reply_text(text, reply_markup=keyboard)
 
 
 @Client.on_message(filters.command("redeem"))
 async def redeem_code(client, message):
-    user_id = message.from_user.id
-    if len(message.command) == 2:
-        redeem_code = message.command[1]
+    if not message.from_user:
+        return
 
-        if redeem_code in REDEEM_CODE:
-            try:
-                time = REDEEM_CODE[redeem_code]
-                user = await client.get_users(user_id)
-                try:
-                    seconds = await get_seconds(time)
-                except Exception:
-                    await message.reply_text("Invalid time format in redeem code.")
-                    return
-                if seconds > 0:
-                    data = await db.get_user(user_id)
-                    current_expiry = data.get("expiry_time") if data else None
-                    now_aware = datetime.now(pytz.utc)
+    if len(message.command) != 2:
+        return await message.reply_text("Usage: <code>/redeem CODE</code>")
 
-                    if current_expiry:
-                        current_expiry = current_expiry.replace(tzinfo=pytz.utc)
-                    if current_expiry and current_expiry > now_aware:
-                        expiry_str_in_ist = current_expiry.astimezone(TZ).strftime("%d-%m-%Y\n⏱️ Expiry Time: %I:%M:%S %p")
-                        await message.reply_text(
-                            f"🚫 <b>Yᴏᴜ ᴀʟʀᴇᴀᴅʏ ʜᴀᴠᴇ ᴀᴄᴛɪᴠᴇ ᴘʀᴇᴍɪᴜᴍ ᴀᴄᴄᴇss!</b>\n\n"
-                            f"⏳ <b>Cᴜʀʀᴇɴᴛ Pʀᴇᴍɪᴜᴍ Exᴘɪʀʏ:</b> {expiry_str_in_ist}\n\n"
-                            f"<i>Yᴏᴜ ᴄᴀɴɴᴏᴛ ʀᴇᴅᴇᴇᴍ ᴀɴᴏᴛʜᴇʀ ᴄᴏᴅᴇ ᴜɴᴛɪʟ ʏᴏᴜʀ ᴄᴜʀʀᴇɴᴛ ᴘʀᴇᴍɪᴜᴍ ᴀᴄᴄᴇss ᴇxᴘɪʀᴇs.</i>\n\n"
-                            f"<b>Tʜᴀɴᴋ ʏᴏᴜ ғᴏʀ ᴜsɪɴɢ ᴏᴜʀ sᴇʀᴠɪᴄᴇ! 🔥</b>",
-                            link_preview_options=LinkPreviewOptions(is_disabled=True)
-                        )
-                        return
-                    REDEEM_CODE.pop(redeem_code, None)
-                    expiry_time = now_aware + timedelta(seconds=seconds)
-                    user_data = {"id": user_id, "expiry_time": expiry_time}
-                    await db.update_user(user_data)
+    user_id = int(message.from_user.id)
+    code = message.command[1].strip().upper()
 
-                    expiry_str_in_ist = expiry_time.astimezone(TZ).strftime("%d-%m-%Y\n⏱️ Expiry Time: %I:%M:%S %p")
-                    await message.reply_text(
-                        f"🎉 <b>Premium activated successfully! 🚀</b>\n\n"
-                        f"👤 <b>User:</b> {user.mention}\n"
-                        f"⚡ <b>User ID:</b> <code>{user_id}</code>\n"
-                        f"⏳ <b>Premium Access Duration:</b> <code>{time}</code>\n"
-                        f"⌛️ <b>Expiry Date:</b> {expiry_str_in_ist}",
-                        link_preview_options=LinkPreviewOptions(is_disabled=True)
-                    )
-                    log_message = f"""
-                        #Redeem_Premium 🔓
+    try:
+        code_data = await db.codes.find_one({"_id": code})
+        if not code_data:
+            return await message.reply_text("❌ Invalid or expired redeem code.")
 
-                        👤 <b>User:</b> {user.mention}
-                        ⚡ <b>User ID:</b> <code>{user_id}</code>
-                        ⏳ <b>Premium Access Duration:</b> <code>{time}</code>
-                        ⌛️ <b>Expiry Date:</b> {expiry_str_in_ist}
+        # Do not allow users with an active Premium plan to consume a giveaway slot.
+        user_data = await db.get_user(user_id)
+        current_expiry = user_data.get("expiry_time") if user_data else None
+        now_utc = datetime.utcnow()
+        if isinstance(current_expiry, datetime):
+            if current_expiry.tzinfo:
+                active = current_expiry > datetime.now(current_expiry.tzinfo)
+            else:
+                active = current_expiry > now_utc
+            if active:
+                expiry_utc = (
+                    current_expiry.astimezone(pytz.utc)
+                    if current_expiry.tzinfo
+                    else pytz.utc.localize(current_expiry)
+                )
+                expiry_text = expiry_utc.astimezone(TZ).strftime(
+                    "%d-%m-%Y\n⏱️ Expiry Time: %I:%M:%S %p"
+                )
+                return await message.reply_text(
+                    "🚫 <b>You already have active Premium access.</b>\n\n"
+                    f"⏳ <b>Current expiry:</b> {expiry_text}\n\n"
+                    "You cannot use this giveaway code while your Premium is active.",
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
+                )
 
-                        🎉 Premium activated successfully! 🚀
-                        """
-                    await client.send_message(
-                        PREMIUM_LOGS,
-                        text=log_message,
-                        link_preview_options=LinkPreviewOptions(is_disabled=True)
-                    )
-                else:
-                    await message.reply_text("Invalid time format in redeem code.")
-            except Exception as e:
-                await message.reply_text(f"An error occurred while redeeming the code: {e}")
-        else:
-            await message.reply_text("Invalid Redeem Code or Expired.")
-    else:
-        await message.reply_text("Usage: /redeem <code>")
+        # Atomically reserve one of the five uses and prevent the same user
+        # from redeeming this code more than once, including concurrent requests.
+        redeemed = await db.codes.find_one_and_update(
+            {
+                "_id": code,
+                "used_count": {"$lt": GIVEAWAY_MAX_USES},
+                "used_by": {"$ne": user_id},
+            },
+            {
+                "$inc": {"used_count": 1},
+                "$addToSet": {"used_by": user_id},
+            },
+            return_document=ReturnDocument.AFTER,
+        )
+
+        if not redeemed:
+            latest_code = await db.codes.find_one({"_id": code})
+            if not latest_code:
+                return await message.reply_text("❌ Invalid or expired redeem code.")
+            if user_id in latest_code.get("used_by", []):
+                return await message.reply_text("⚠️ You have already used this redeem code.")
+            return await message.reply_text("❌ This giveaway code has already been used by five users.")
+
+        duration_seconds = int(redeemed.get("duration_seconds", GIVEAWAY_DURATION_DAYS * 86400))
+        expiry_time = datetime.utcnow() + timedelta(seconds=duration_seconds)
+
+        try:
+            await db.update_user({"id": user_id, "expiry_time": expiry_time})
+        except Exception:
+            # Restore the reserved slot if Premium could not be saved.
+            await db.codes.update_one(
+                {"_id": code, "used_by": user_id},
+                {"$pull": {"used_by": user_id}, "$inc": {"used_count": -1}},
+            )
+            raise
+
+        expiry_text = pytz.utc.localize(expiry_time).astimezone(TZ).strftime(
+            "%d-%m-%Y\n⏱️ Expiry Time: %I:%M:%S %p"
+        )
+        user = await client.get_users(user_id)
+        remaining = max(0, int(redeemed.get("max_uses", GIVEAWAY_MAX_USES)) - int(redeemed.get("used_count", 1)))
+
+        await message.reply_text(
+            "🎉 <b>Premium activated successfully!</b>\n\n"
+            f"👤 <b>User:</b> {user.mention}\n"
+            f"⏳ <b>Premium duration:</b> <code>{GIVEAWAY_DURATION_DAYS} days</code>\n"
+            f"⌛️ <b>Expiry:</b> {expiry_text}\n"
+            f"🎟️ <b>Giveaway slots remaining:</b> <code>{remaining}/{GIVEAWAY_MAX_USES}</code>",
+            link_preview_options=LinkPreviewOptions(is_disabled=True),
+        )
+
+        try:
+            await client.send_message(
+                PREMIUM_LOGS,
+                text=(
+                    "#Redeem_Premium_Giveaway 🎁\n\n"
+                    f"👤 <b>User:</b> {user.mention}\n"
+                    f"⚡ <b>User ID:</b> <code>{user_id}</code>\n"
+                    f"⏳ <b>Duration:</b> <code>{GIVEAWAY_DURATION_DAYS} days</code>\n"
+                    f"⌛️ <b>Expiry:</b> {expiry_text}\n"
+                    f"🎟️ <b>Code uses:</b> <code>{redeemed.get('used_count', 1)}/{GIVEAWAY_MAX_USES}</code>"
+                ),
+                link_preview_options=LinkPreviewOptions(is_disabled=True),
+            )
+        except Exception as log_error:
+            logger.warning("Could not send redeem log for user %s: %s", user_id, log_error)
+
+    except Exception as e:
+        logger.exception("Redeem failed for user %s", user_id)
+        await message.reply_text("⚠️ Redeem process failed. Please try again later.")
