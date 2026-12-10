@@ -135,7 +135,7 @@ async def redeem_code(client, message):
         expiry_text = pytz.utc.localize(expiry_time).astimezone(TZ).strftime(
             "%d-%m-%Y\n⏱️ Expiry Time: %I:%M:%S %p"
         )
-        user = await client.get_users(user_id)
+        user = message.from_user
         remaining = max(0, int(redeemed.get("max_uses", GIVEAWAY_MAX_USES)) - int(redeemed.get("used_count", 1)))
 
         await message.reply_text(
