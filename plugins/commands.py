@@ -1749,13 +1749,13 @@ async def redeem_prime_code(client, message):
             "prime_redeem_code": code
         })
         await message.reply_text(
-            "<b>🎉 Premium activated successfully!</b>\\n\\n"
-            f"👤 <b>User:</b> {display_name}\\n"
-            f"⏳ <b>Premium duration:</b> {duration_days} days\\n"
-            f"⌛️ <b>Expiry:</b> {expiry.strftime('%d-%m-%Y')}\\n"
-            f"⏱️ <b>Expiry Time:</b> {expiry.strftime('%I:%M:%S %p')}\\n"
-            f"🎟️ <b>Giveaway slots remaining:</b> {remaining_slots}/{max_slots}\\n"
-            f"📥 <b>Daily file limit:</b> {daily_limit} files\\n"
+            "<b>🎉 Premium activated successfully!</b>\n\n"
+            f"👤 <b>User:</b> {display_name}\n"
+            f"⏳ <b>Premium duration:</b> {duration_days} days\n"
+            f"⌛️ <b>Expiry:</b> {expiry.strftime('%d-%m-%Y')}\n"
+            f"⏱️ <b>Expiry Time:</b> {expiry.strftime('%I:%M:%S %p')}\n"
+            f"🎟️ <b>Giveaway slots remaining:</b> {remaining_slots}/{max_slots}\n"
+            f"📥 <b>Daily file limit:</b> {daily_limit} files\n"
             f"📦 <b>Total files:</b> {total_limit}"
         )
         await client.send_message(
