@@ -1678,8 +1678,27 @@ async def expire_redeem_code(client, message):
             f"Code: <code>{code}</code>\n"
             f"Used: {uses}/{max_uses}\n"
             "Ab koi naya user is code ko redeem nahi kar sakta.\n"
-            f"Revoked Prime memberships: {int(expired.get('revoked_users', 0))}\\n"
+            f"Revoked Prime memberships: {int(expired.get('revoked_users', 0))}\n"
             "Is code se Prime lene wale sabhi users ka Prime turant expire kar diya gaya hai."
+        )
+        notified = 0
+        revoked_user_ids = expired.get("revoked_user_ids", [])
+        for member_id in revoked_user_ids:
+            try:
+                await client.send_message(
+                    chat_id=int(member_id),
+                    text=(
+                        "<b>⚠️ Your Premium membership has expired</b>\\n\\n"
+                        f"🎟️ Redeem code: <code>{code}</code>\\n"
+                        "This redeem code was expired by the bot admin, so the Premium plan activated with it has also been ended.\\n"
+                        "Your normal verification and file limits now apply."
+                    )
+                )
+                notified += 1
+            except Exception as notify_error:
+                logger.warning("Could not notify revoked Prime user %s: %s", member_id, notify_error)
+        await message.reply_text(
+            f"📩 Member notifications sent: {notified}/{len(revoked_user_ids)}"
         )
     except Exception:
         logger.exception("Could not expire Prime redeem code")
