@@ -1642,12 +1642,13 @@ async def add_redeem_code(client, message):
         code = "PRIME-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
         await db.create_redeem_code(code, message.from_user.id, max_uses, duration_days)
         await message.reply_text(
-            "<b>🎟️ Prime Redeem Code Created</b>\\n\\n"
-            f"<code>{code}</code>\\n\\n"
-            f"• Redeem users: {max_uses}\\n"
-            f"• Prime validity: {duration_days} days per user\\n"
-            f"• Default limit: 5 files/day ({5 * duration_days} total per user).\\n"
-            "• Per-user daily limit can be changed with /setprimelimit."
+            f"<b>🎉 {duration_days}-DAY PREMIUM GIVEAWAY CODE CREATED!</b>\\n\\n"
+            f"🔑 <b>Code:</b> <code>{code}</code>\\n"
+            f"👥 <b>Allowed users:</b> <code>{max_uses}</code>\\n"
+            f"⏳ <b>Premium per user:</b> <code>{duration_days} days</code>\\n"
+            f"📊 <b>Redeemed:</b> <code>0/{max_uses}</code>\\n\\n"
+            f"Share this code with {max_uses} different users. Each user should send:\\n"
+            f"<code>/redeem {code}</code>"
         )
     except ValueError as e:
         await message.reply_text(f"⚠️ Invalid values: {e}")
