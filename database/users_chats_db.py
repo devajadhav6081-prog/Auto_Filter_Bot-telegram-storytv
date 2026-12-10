@@ -330,7 +330,17 @@ class Database:
         )
         if result.modified_count != 1:
             return False
-        return {"duration_days": duration_days, "max_uses": max_uses}
+        updated_code = await self.codes.find_one(
+            {"code": str(code).upper()},
+            {"uses": 1, "max_uses": 1}
+        )
+        used = int((updated_code or {}).get("uses", 0))
+        current_max_uses = int((updated_code or {}).get("max_uses", max_uses))
+        return {
+            "duration_days": duration_days,
+            "max_uses": current_max_uses,
+            "remaining_uses": max(0, current_max_uses - used)
+        }
 
     async def set_prime_daily_limit(self, user_id, daily_limit, total_limit):
         await self.users.update_one(
