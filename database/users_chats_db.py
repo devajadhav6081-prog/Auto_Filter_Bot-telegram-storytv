@@ -263,11 +263,11 @@ class Database:
             user_data["prime_files_total"] = 0
         await self.users.update_one({"id": user_data["id"]}, {"$set": user_data}, upsert=True)
 
-    async def create_redeem_code(self, code, created_by):
+    async def create_redeem_code(self, code, created_by, max_uses=5, duration_days=7):
         await self.codes.insert_one({
             "code": str(code).upper(),
-            "duration_days": 7,
-            "max_uses": 5,
+            "duration_days": int(duration_days),
+            "max_uses": int(max_uses),
             "uses": 0,
             "used_by": [],
             "created_by": int(created_by),
@@ -276,11 +276,17 @@ class Database:
         return True
 
     async def redeem_prime_code(self, code, user_id):
-        """Atomically allow a redeem code to be used by at most five distinct users."""
+        """Atomically redeem a code for one distinct user and return its plan settings."""
+        code_doc = await self.codes.find_one({"code": str(code).upper()})
+        if not code_doc:
+            return False
+        max_uses = int(code_doc.get("max_uses", 5))
+        duration_days = int(code_doc.get("duration_days", 7))
         result = await self.codes.update_one(
             {
                 "code": str(code).upper(),
-                "uses": {"$lt": 5},
+                "max_uses": max_uses,
+                "uses": {"$lt": max_uses},
                 "used_by": {"$ne": int(user_id)}
             },
             {
@@ -288,10 +294,23 @@ class Database:
                 "$addToSet": {"used_by": int(user_id)}
             }
         )
-        return result.modified_count == 1
+        if result.modified_count != 1:
+            return False
+        return {"duration_days": duration_days, "max_uses": max_uses}
+
+    async def set_prime_daily_limit(self, user_id, daily_limit, total_limit):
+        await self.users.update_one(
+            {"id": int(user_id)},
+            {"$set": {
+                "prime_daily_limit": int(daily_limit),
+                "prime_total_limit": int(total_limit)
+            }}
+        )
+        self._prem_cache.pop(int(user_id), None)
+        return True
 
     async def consume_prime_file_quota(self, user_id):
-        """Atomically enforce 5 files per activation-relative day and 35 per 7-day plan."""
+        """Enforce a per-user daily cap and a duration-scaled total Prime allowance."""
         user_id = int(user_id)
         user = await self.get_user(user_id)
         if not user:
@@ -299,10 +318,13 @@ class Database:
 
         expiry = user.get("expiry_time")
         if not isinstance(expiry, datetime.datetime):
-            return False, 0, 5
+            return False, 0, int(user.get("prime_daily_limit", 5))
         now = datetime.datetime.now(expiry.tzinfo) if expiry.tzinfo else datetime.datetime.now()
+        daily_limit = max(1, int(user.get("prime_daily_limit", 5)))
+        duration_days = max(1, int(user.get("prime_duration_days", 7)))
+        total_limit = max(1, int(user.get("prime_total_limit", daily_limit * duration_days)))
         if now > expiry:
-            return False, int(user.get("prime_quota_count", 0)), 5
+            return False, int(user.get("prime_quota_count", 0)), daily_limit
 
         started = user.get("prime_started_at")
         if not isinstance(started, datetime.datetime):
@@ -328,8 +350,8 @@ class Database:
             )
             user = await self.get_user(user_id)
         total = int((user or {}).get("prime_files_total", 0))
-        if period >= 7 or total >= 35:
-            return False, int(user.get("prime_quota_count", 0)), 5
+        if period >= duration_days or total >= total_limit:
+            return False, int(user.get("prime_quota_count", 0)), daily_limit
 
         await self.users.update_one(
             {"id": user_id, "prime_quota_period": {"$ne": period}},
@@ -339,15 +361,15 @@ class Database:
             {
                 "id": user_id,
                 "prime_quota_period": period,
-                "prime_quota_count": {"$lt": 5},
-                "prime_files_total": {"$lt": 35}
+                "prime_quota_count": {"$lt": daily_limit},
+                "prime_files_total": {"$lt": total_limit}
             },
             {"$inc": {"prime_quota_count": 1, "prime_files_total": 1}}
         )
         current = await self.get_user(user_id)
         used = int((current or {}).get("prime_quota_count", 0))
-        return bool(result.modified_count), used, 5
-  
+        return bool(result.modified_count), used, daily_limit
+
     async def get_notcopy_user(self, user_id):
         user_id = int(user_id)
         user = await self.misc.find_one({"user_id": user_id})
