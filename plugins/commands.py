@@ -1656,6 +1656,33 @@ async def add_redeem_code(client, message):
         await message.reply_text(f"⚠️ Code create nahi hua: {e}")
 
 
+@Client.on_message(filters.command("expire_redeem") & filters.user(ADMINS))
+async def expire_redeem_code(client, message):
+    if len(message.command) != 2:
+        return await message.reply_text(
+            "Usage: /expire_redeem CODE\\nExample: /expire_redeem PRIME-XXXXXXXXXX"
+        )
+    code = message.command[1].strip().upper()
+    try:
+        expired = await db.expire_redeem_code(code)
+        if not expired:
+            return await message.reply_text(
+                "❌ Code nahi mila, ya ye pehle hi expire/disable ho chuka hai."
+            )
+        uses = int(expired.get("uses", 0))
+        max_uses = int(expired.get("max_uses", 0))
+        await message.reply_text(
+            "<b>✅ Redeem Code Expired</b>\\n\\n"
+            f"Code: <code>{code}</code>\\n"
+            f"Used: {uses}/{max_uses}\\n"
+            "Ab koi naya user is code ko redeem nahi kar sakta.\\n"
+            "Pehle se activated Prime memberships par koi asar nahi padega."
+        )
+    except Exception:
+        logger.exception("Could not expire Prime redeem code")
+        await message.reply_text("⚠️ Code expire nahi ho paya. Dobara try karein.")
+
+
 @Client.on_message(filters.command("setprimelimit") & filters.user(ADMINS))
 async def set_prime_daily_limit(client, message):
     if len(message.command) != 3:
