@@ -6,6 +6,7 @@ import random
 import asyncio
 import string
 import sys
+import secrets
 from .pmfilter import auto_filter 
 from Script import script
 from datetime import datetime, timedelta
@@ -22,7 +23,7 @@ from info import (
     OWNER_UPI_ID, QR_CODE, AUTH_CHANNELS, AUTH_REQ_CHANNELS, FSUB_PICS, THREE_VERIFY_GAP, CUSTOM_FILE_CAPTION,
     COVERX, PROTECT_CONTENT, DELETE_TIME, PREMIUM_STREAM_MODE, STREAM_MODE, SUPPORT_CHAT_ID, REQST_CHANNEL,
     LOG_CHANNEL, SHORTENER_API, SHORTENER_API2, SHORTENER_API3, SHORTENER_WEBSITE, SHORTENER_WEBSITE2, SHORTENER_WEBSITE3,
-    TZ
+    TZ, PREMIUM_LOGS
 )
 from utils import get_settings, save_group_settings, is_subscribed, is_req_subscribed, get_size, get_shortlink, is_check_admin, temp, get_readable_time, get_time, generate_settings_text, clean_filename, get_random_mix_id
 
@@ -37,8 +38,8 @@ async def check_prime_download_quota(client, user_id: int):
         await client.send_message(
             chat_id=user_id,
             text=(
-                f"⭐ Prime daily limit complete ({limit}/{limit}). "
-                "Next file slots will be available after the next 24-hour period."
+                f"⭐ Prime daily limit complete ({used}/{limit} today). "
+                "Your Prime plan allows 5 files per day and 35 files total over 7 days."
             )
         )
     return allowed
@@ -1631,3 +1632,71 @@ async def clean_groups_handler(client, message):
         except Exception as e:
             logger.error("Error in clean_groups loop: %s", e)
     await msg.edit(f'**Clean Groups Complete**\n\nTotal Processed: {processed}\nDeleted: {deleted_count}')
+
+
+@Client.on_message(filters.command("add_redeem") & filters.user(ADMINS))
+async def add_redeem_code(client, message):
+    code = "PRIME-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
+    try:
+        await db.create_redeem_code(code, message.from_user.id)
+        await message.reply_text(
+            "<b>🎟️ 7-Day Prime Redeem Code Created</b>\n\n"
+            f"<code>{code}</code>\n\n"
+            "• 5 different users can redeem this code.\n"
+            "• Each user gets 7 days of Prime.\n"
+            "• Maximum 5 downloads per day; 35 files total per user."
+        )
+    except Exception as e:
+        logger.exception("Could not create Prime redeem code")
+        await message.reply_text(f"⚠️ Code create nahi hua: {e}")
+
+
+@Client.on_message(filters.command("redeem") & filters.private)
+async def redeem_prime_code(client, message):
+    if len(message.command) != 2:
+        return await message.reply_text("Usage: <code>/redeem YOUR-CODE</code>")
+    user = message.from_user
+    user_id = user.id
+    if await db.has_premium_access(user_id):
+        return await message.reply_text(
+            "⭐ Aapke account par Prime pehle se active hai. Current membership expire hone ke baad code redeem karein."
+        )
+    code = message.command[1].strip().upper()
+    try:
+        redeemed = await db.redeem_prime_code(code, user_id)
+        if not redeemed:
+            return await message.reply_text(
+                "❌ Invalid, already used, or fully redeemed code. Please check the code."
+            )
+        now = datetime.now()
+        expiry = now + timedelta(days=7)
+        await db.update_user({
+            "id": user_id,
+            "expiry_time": expiry,
+            "prime_started_at": now,
+            "prime_quota_period": 0,
+            "prime_quota_count": 0,
+            "prime_files_total": 0,
+            "prime_activation_source": "redeem",
+            "prime_redeem_code": code
+        })
+        await message.reply_text(
+            "<b>🎉 Prime Activated Successfully!</b>\n\n"
+            "Validity: 7 days\n"
+            "Daily limit: 5 files\n"
+            "Total membership limit: 35 files."
+        )
+        await client.send_message(
+            PREMIUM_LOGS,
+            "<b>⭐ PRIME REDEEM ACTIVATED</b>\n\n"
+            f"User: {user.mention}\n"
+            f"User ID: <code>{user_id}</code>\n"
+            f"Username: @{user.username if user.username else 'N/A'}\n"
+            f"Code: <code>{code}</code>\n"
+            f"Activated: {now.strftime('%d-%m-%Y %H:%M:%S')}\n"
+            f"Expires: {expiry.strftime('%d-%m-%Y %H:%M:%S')}\n"
+            "Plan: 7 days | 5 files/day | 35 files total"
+        )
+    except Exception as e:
+        logger.exception("Prime redeem failed for user %s", user_id)
+        await message.reply_text("⚠️ Code redeem karte waqt error aaya. Please try again later.")
