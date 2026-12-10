@@ -7,6 +7,7 @@ import asyncio
 import string
 import sys
 import secrets
+import html
 from .pmfilter import auto_filter 
 from Script import script
 from datetime import datetime, timedelta
@@ -1727,15 +1728,19 @@ async def redeem_prime_code(client, message):
                 "❌ Invalid, already used, or fully redeemed code. Please check the code."
             )
         duration_days = int(redeemed["duration_days"])
-        now = datetime.now()
+        now = datetime.now(TZ)
         expiry = now + timedelta(days=duration_days)
-        total_limit = 5 * duration_days
+        daily_limit = 5
+        total_limit = daily_limit * duration_days
+        remaining_slots = int(redeemed["remaining_uses"])
+        max_slots = int(redeemed["max_uses"])
+        display_name = html.escape(user.first_name or "User")
         await db.update_user({
             "id": user_id,
             "expiry_time": expiry,
             "prime_started_at": now,
             "prime_duration_days": duration_days,
-            "prime_daily_limit": 5,
+            "prime_daily_limit": daily_limit,
             "prime_total_limit": total_limit,
             "prime_quota_period": 0,
             "prime_quota_count": 0,
@@ -1744,10 +1749,14 @@ async def redeem_prime_code(client, message):
             "prime_redeem_code": code
         })
         await message.reply_text(
-            "<b>🎉 Prime Activated Successfully!</b>\\n\\n"
-            f"Validity: {duration_days} days\\n"
-            "Daily limit: 5 files\\n"
-            f"Total membership limit: {total_limit} files."
+            "<b>🎉 Premium activated successfully!</b>\\n\\n"
+            f"👤 <b>User:</b> {display_name}\\n"
+            f"⏳ <b>Premium duration:</b> {duration_days} days\\n"
+            f"⌛️ <b>Expiry:</b> {expiry.strftime('%d-%m-%Y')}\\n"
+            f"⏱️ <b>Expiry Time:</b> {expiry.strftime('%I:%M:%S %p')}\\n"
+            f"🎟️ <b>Giveaway slots remaining:</b> {remaining_slots}/{max_slots}\\n"
+            f"📥 <b>Daily file limit:</b> {daily_limit} files\\n"
+            f"📦 <b>Total files:</b> {total_limit}"
         )
         await client.send_message(
             PREMIUM_LOGS,
