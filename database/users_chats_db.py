@@ -306,6 +306,7 @@ class Database:
             self._prem_cache.pop(user_id, None)
 
         code_doc["revoked_users"] = revoked.modified_count
+        code_doc["revoked_user_ids"] = user_ids
         return code_doc
 
     async def redeem_prime_code(self, code, user_id):
