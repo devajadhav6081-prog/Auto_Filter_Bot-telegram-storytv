@@ -275,9 +275,20 @@ class Database:
         })
         return True
 
+    async def expire_redeem_code(self, code):
+        """Disable a redeem code without changing memberships already granted."""
+        code = str(code).strip().upper()
+        result = await self.codes.update_one(
+            {"code": code, "disabled": {"$ne": True}},
+            {"$set": {"disabled": True, "disabled_at": datetime.datetime.now()}}
+        )
+        if result.modified_count == 1:
+            return await self.codes.find_one({"code": code})
+        return None
+
     async def redeem_prime_code(self, code, user_id):
         """Atomically redeem a code for one distinct user and return its plan settings."""
-        code_doc = await self.codes.find_one({"code": str(code).upper()})
+        code_doc = await self.codes.find_one({"code": str(code).upper(), "disabled": {"$ne": True}})
         if not code_doc:
             return False
         max_uses = int(code_doc.get("max_uses", 5))
@@ -285,6 +296,7 @@ class Database:
         result = await self.codes.update_one(
             {
                 "code": str(code).upper(),
+                "disabled": {"$ne": True},
                 "max_uses": max_uses,
                 "uses": {"$lt": max_uses},
                 "used_by": {"$ne": int(user_id)}
