@@ -119,7 +119,7 @@ TZ = pytz.timezone(TIMEZONE)
 # 5. SEARCH & FILTERING ENGINE SETTINGS
 # ==============================================================================
 CACHE_TIME = int(environ.get('CACHE_TIME', 300))                 # In-memory cache duration in seconds
-DELETE_TIME = int(environ.get("DELETE_TIME", "300"))              # Auto-delete message timer (seconds)
+DELETE_TIME = int(environ.get("DELETE_TIME", "1800"))            # Auto-delete message timer (seconds)
 MAX_LIST_ELM = int(environ.get("MAX_LIST_ELM") or 10) or None     # Search list items per page
 MAX_B_TN = environ.get("MAX_B_TN", "5")                           # Max buttons per row
 
