@@ -131,27 +131,6 @@ async def start(client, message):
                 await db.add_chat(message.chat.id, message.chat.title)
             return 
         if not await db.is_user_exist(message.from_user.id):
-            # Require new users to join the configured channels before registration or bot access.
-            force_join_buttons = []
-            try:
-                if AUTH_CHANNELS:
-                    force_join_buttons += await is_subscribed(client, message.from_user.id, AUTH_CHANNELS)
-                if AUTH_REQ_CHANNELS:
-                    force_join_buttons += await is_req_subscribed(client, message.from_user.id, AUTH_REQ_CHANNELS)
-            except Exception as e:
-                logger.exception("New-user force-subscription check failed: %s", e)
-                await message.reply_text(
-                    "⚠️ ᴘʟᴇᴀsᴇ ᴛʀʏ ᴀɢᴀɪɴ ɪɴ ᴀ ᴍᴏᴍᴇɴᴛ. ᴡᴇ ᴄᴏᴜʟᴅ ɴᴏᴛ ᴠᴇʀɪꜰʏ ᴄʜᴀɴɴᴇʟ ᴍᴇᴍʙᴇʀsʜɪᴘ."
-                )
-                return
-            if force_join_buttons:
-                await message.reply_text(
-                    text=script.FORCESUB_TXT.format(message.from_user.mention),
-                    reply_markup=InlineKeyboardMarkup(force_join_buttons),
-                    parse_mode=enums.ParseMode.HTML
-                )
-                return
-
             await db.add_user(message.from_user.id, message.from_user.first_name)
             await client.send_message(LOG_CHANNEL, script.LOG_TEXT_P.format(message.from_user.id, message.from_user.mention))
         if len(message.command) != 2:
