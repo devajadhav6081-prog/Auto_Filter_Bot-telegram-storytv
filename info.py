@@ -230,11 +230,11 @@ OWNER_UPI_ID = environ.get('OWNER_UPI_ID', 'Dm To Admin ')
 
 # Stars / Premium Pricing Structure {Amount: "Duration"}
 STAR_PREMIUM_PLANS = {
-    10: "7day",
-    20: "15day",
-    40: "1month",
-    55: "45day",
-    75: "60day",
+    25: "7day",
+    35: "15day",
+    50: "1month",
+    70: "45day",
+    90: "60day",
 }
 
 
