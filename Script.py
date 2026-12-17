@@ -269,11 +269,11 @@ Mᴇꜱꜱᴀɢᴇ : <b>{}</b>"""
     CAPTION = """<b><a href="https://t.me/Story_TV_Shows_Free">{file_name}</a></b>\n\n<b>⚜️ Powered By : <a href="https://t.me/FilmsChor">[ FilmsChor ]</a></b>"""
 
     
-    MOVIE_UPDATE_NOTIFY_TXT = """🎬 {filename}
+    MOVIE_UPDATE_NOTIFY_TXT = """🎬 <b>{filename}</b>
 
 📺 𝗪𝗮𝘁𝗰𝗵 𝗡𝗼𝘄 𝗙𝗼𝗿 𝗙𝗿𝗲𝗲!
 ━━━━━━━━━━━━━━━━━━━
-🤖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 @{bot_username} 🔍"""
+🤖 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 : <a href="https://t.me/{bot_username}"><b>{bot_name}</b></a> 🔍"""
 
 
     IMDB_TEMPLATE_TXT = """<b><a href={url}>{title}</a> (<a href={url}/releaseinfo>{year}</a>)</b>
