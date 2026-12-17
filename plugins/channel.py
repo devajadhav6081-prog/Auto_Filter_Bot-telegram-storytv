@@ -681,6 +681,7 @@ def generate_movie_message(movie_doc, base_name):
     rating_text = "-" if r == 0.0 else str(rating)
     year_val = str(movie_doc.get("year") or "")
     filename_display = base_name
+    filename_display = re.sub(r"(?i)[\s_-]*FilmsChor\s*$", "", filename_display).strip()
     if year_val and filename_display.strip().endswith(year_val):
         filename_display = filename_display.strip()[:-len(year_val)].strip()
     return script.MOVIE_UPDATE_NOTIFY_TXT.format(
@@ -696,5 +697,6 @@ def generate_movie_message(movie_doc, base_name):
         episodes=epi_block,
         rating=rating_text,
         search_link=temp.B_LINK,
-        bot_username=temp.U_NAME
+        bot_username=temp.U_NAME,
+        bot_name=temp.B_NAME
 )
