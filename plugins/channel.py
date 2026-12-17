@@ -480,6 +480,7 @@ async def send_movie_update(client, base_name):
                 InlineKeyboardButton(
                     '▶️ ᴡᴀᴛᴄʜ / ᴅᴏᴡɴʟᴏᴀᴅ',
                     url=f"https://t.me/{temp.U_NAME}?start=getfile-{base_name.replace(' ', '-')}"
+                    ,style="danger"
                 )
             ]])
             # New uploads require the poster uploaded manually after the movie.
