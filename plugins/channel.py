@@ -479,7 +479,7 @@ async def send_movie_update(client, base_name):
             buttons = InlineKeyboardMarkup([[
                 InlineKeyboardButton(
                     '▶️ ᴡᴀᴛᴄʜ / ᴅᴏᴡɴʟᴏᴀᴅ',
-                    url=f"https://t.me/{temp.U_NAME}?start=getfile-{base_name.replace(' ', '-')}"
+                    url=f"https://t.me/{temp.U_NAME}?start=getfile-{base_name.replace(' ', '-')}",
                     style="danger"
                 )
             ]])
@@ -557,7 +557,7 @@ async def update_movie_message(client, base_name):
         buttons = InlineKeyboardMarkup([[
             InlineKeyboardButton(
                 '▶️ ᴡᴀᴛᴄʜ / ᴅᴏᴡɴʟᴏᴀᴅ',
-                url=f"https://t.me/{temp.U_NAME}?start=getfile-{base_name.replace(' ', '-')}"
+                url=f"https://t.me/{temp.U_NAME}?start=getfile-{base_name.replace(' ', '-')}",
                     style="danger"
             )
         ]])
