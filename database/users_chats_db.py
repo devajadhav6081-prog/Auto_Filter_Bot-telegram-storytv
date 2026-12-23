@@ -263,10 +263,11 @@ class Database:
             user_data["prime_files_total"] = 0
         await self.users.update_one({"id": user_data["id"]}, {"$set": user_data}, upsert=True)
 
-    async def create_redeem_code(self, code, created_by, max_uses=5, duration_days=7):
+    async def create_redeem_code(self, code, created_by, max_uses=5, duration_days=7, daily_limit=5):
         await self.codes.insert_one({
             "code": str(code).upper(),
             "duration_days": int(duration_days),
+            "daily_limit": int(daily_limit),
             "max_uses": int(max_uses),
             "uses": 0,
             "used_by": [],
@@ -339,6 +340,7 @@ class Database:
         current_max_uses = int((updated_code or {}).get("max_uses", max_uses))
         return {
             "duration_days": duration_days,
+            "daily_limit": int(code_doc.get("daily_limit", 5)),
             "max_uses": current_max_uses,
             "remaining_uses": max(0, current_max_uses - used)
         }
