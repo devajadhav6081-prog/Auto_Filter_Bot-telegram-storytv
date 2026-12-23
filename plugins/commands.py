@@ -1634,19 +1634,28 @@ async def clean_groups_handler(client, message):
 
 @Client.on_message(filters.command("add_redeem") & filters.user(ADMINS))
 async def add_redeem_code(client, message):
-    if len(message.command) != 3:
-        return await message.reply_text("Usage: /add_redeem USERS DAYS\\nExample: /add_redeem 10 30")
+    if len(message.command) not in (3, 4):
+        return await message.reply_text(
+            "Usage:\n/add_redeem USERS DAYS  (regular: 5 files/day)\n"
+            "/add_redeem USERS DAYS FILES_PER_DAY  (custom daily limit)\n"
+            "Example: /add_redeem 1 3 4"
+        )
     try:
         max_uses, duration_days = int(message.command[1]), int(message.command[2])
-        if not (1 <= max_uses <= 10000 and 1 <= duration_days <= 365):
-            raise ValueError("USERS 1-10000 aur DAYS 1-365 ke beech hone chahiye.")
+        daily_limit = int(message.command[3]) if len(message.command) == 4 else 5
+        if not (1 <= max_uses <= 10000 and 1 <= duration_days <= 365 and 1 <= daily_limit <= 1000):
+            raise ValueError("USERS 1-10000, DAYS 1-365 aur daily videos 1-1000 ke beech hone chahiye.")
         code = "PRIME-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
-        await db.create_redeem_code(code, message.from_user.id, max_uses, duration_days)
+        await db.create_redeem_code(code, message.from_user.id, max_uses, duration_days, daily_limit)
+        total_limit = duration_days * daily_limit
+        plan_type = "CUSTOM" if len(message.command) == 4 else "REGULAR"
         await message.reply_text(
-            f"<b>🎉 {duration_days}-DAY PREMIUM GIVEAWAY CODE CREATED!</b>\n\n"
+            f"<b>🎉 {duration_days}-DAY {plan_type} PREMIUM CODE CREATED!</b>\n\n"
             f"🔑 <b>Code:</b> <code>{code}</code>\n"
             f"👥 <b>Allowed users:</b> <code>{max_uses}</code>\n"
             f"⏳ <b>Premium per user:</b> <code>{duration_days} days</code>\n"
+            f"📥 <b>Daily video limit:</b> <code>{daily_limit}</code>\n"
+            f"📦 <b>Total possible videos per user:</b> <code>{total_limit}</code>\n"
             f"📊 <b>Redeemed:</b> <code>0/{max_uses}</code>\n\n"
             f"Share this code with {max_uses} different users. Each user should send:\n"
             f"<code>/redeem {code}</code>"
@@ -1750,7 +1759,7 @@ async def redeem_prime_code(client, message):
         duration_days = int(redeemed["duration_days"])
         now = datetime.now(TZ)
         expiry = now + timedelta(days=duration_days)
-        daily_limit = 5
+        daily_limit = int(redeemed.get("daily_limit", 5))
         total_limit = daily_limit * duration_days
         remaining_slots = int(redeemed["remaining_uses"])
         max_slots = int(redeemed["max_uses"])
@@ -1787,7 +1796,7 @@ async def redeem_prime_code(client, message):
             f"Code: <code>{code}</code>\n"
             f"Activated: {now.strftime('%d-%m-%Y %H:%M:%S')}\n"
             f"Expires: {expiry.strftime('%d-%m-%Y %H:%M:%S')}\n"
-            f"Plan: {duration_days} days | 5 files/day | {total_limit} files total"
+            f"Plan: {duration_days} days | {daily_limit} files/day | {total_limit} files total"
         )
     except Exception as e:
         logger.exception("Prime redeem failed for user %s", user_id)
