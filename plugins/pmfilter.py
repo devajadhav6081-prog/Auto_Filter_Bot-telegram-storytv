@@ -1582,6 +1582,22 @@ async def auto_filter(client, msg, spoll=False):
         FRESH[key] = search
         temp.GETALL[key] = files
         req = message.from_user.id if message.from_user else 0
+
+        # In private chats, deliver every result on the current search page
+        # through the existing /start allfiles pipeline. This reuses its
+        # force-join, verification, premium quota, free daily limit,
+        # captions, stream buttons, and auto-delete handling.
+        if message.chat.type == enums.ChatType.PRIVATE and message.from_user:
+            try:
+                if m:
+                    await m.delete()
+            except Exception:
+                pass
+            from plugins.commands import start as start_command
+            message.command = ["start", f"allfiles_{message.chat.id}_{key}"]
+            await start_command(client, message)
+            return
+
         try:
             asyncio.create_task(client.send_reaction(chat_id=message.chat.id, message_id=message.id, emoji="🍿"))
         except Exception:
