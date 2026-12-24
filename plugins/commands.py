@@ -119,7 +119,7 @@ async def start(client, message):
             buttons = [[
                         InlineKeyboardButton('❤️ ᴀᴅᴅ ᴍᴇ ᴛᴏ ʏᴏᴜʀ ɢʀᴏᴜᴘ ❤️', url=f'http://t.me/{temp.U_NAME}?startgroup=true')
                     ],[
-                        InlineKeyboardButton('🍁 Update Channel 🍁', url=UPDATE_CHNL_LNK)
+                        InlineKeyboardButton('✧ Uᴘᴅᴀᴛᴇs Cʜᴀɴɴᴇʟ ✧', url=UPDATE_CHNL_LNK)
                       ]]
             reply_markup = InlineKeyboardMarkup(buttons)
             await message.reply(script.GSTART_TXT.format(message.from_user.mention if message.from_user else message.chat.title, temp.U_NAME, temp.B_NAME), reply_markup=reply_markup, link_preview_options=LinkPreviewOptions(is_disabled=True))
@@ -135,10 +135,10 @@ async def start(client, message):
             await client.send_message(LOG_CHANNEL, script.LOG_TEXT_P.format(message.from_user.id, message.from_user.mention))
         if len(message.command) != 2:
             buttons = [[
-                        InlineKeyboardButton('Hᴇʟᴘ 📢', callback_data='help'),
-                        InlineKeyboardButton('Uᴘɢʀᴀᴅᴇ 🎟️', callback_data="premium_info"),
+                        InlineKeyboardButton('✧ Hᴇʟᴘ ✧', callback_data='help'),
+                        InlineKeyboardButton('✧ Uᴘɢʀᴀᴅᴇ ✧', callback_data="premium_info"),
                     ],[
-                        InlineKeyboardButton('🍁 Update Channel 🍁', url=UPDATE_CHNL_LNK)
+                        InlineKeyboardButton('✧ Uᴘᴅᴀᴛᴇs Cʜᴀɴɴᴇʟ ✧', url=UPDATE_CHNL_LNK)
                     ]]
             reply_markup = InlineKeyboardMarkup(buttons)
             current_time = datetime.now(TZ)
@@ -175,10 +175,10 @@ async def start(client, message):
 
         if len(message.command) == 2 and message.command[1] in ["subscribe", "error", "okay", "help"]:
             buttons = [[
-                        InlineKeyboardButton('Hᴇʟᴘ 📢', callback_data='help'),
-                        InlineKeyboardButton('Uᴘɢʀᴀᴅᴇ 🎟️', callback_data="premium_info"),
+                        InlineKeyboardButton('✧ Hᴇʟᴘ ✧', callback_data='help'),
+                        InlineKeyboardButton('✧ Uᴘɢʀᴀᴅᴇ ✧', callback_data="premium_info"),
                     ],[
-                        InlineKeyboardButton('🍁 Update Channel 🍁', url=UPDATE_CHNL_LNK)
+                        InlineKeyboardButton('✧ Uᴘᴅᴀᴛᴇs Cʜᴀɴɴᴇʟ ✧', url=UPDATE_CHNL_LNK)
                     ]]
             reply_markup = InlineKeyboardMarkup(buttons)
             current_time = datetime.now(TZ)
