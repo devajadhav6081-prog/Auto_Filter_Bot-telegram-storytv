@@ -137,6 +137,8 @@ async def start(client, message):
             buttons = [[
                         InlineKeyboardButton('Hᴇʟᴘ 📢', callback_data='help'),
                         InlineKeyboardButton('Uᴘɢʀᴀᴅᴇ 🎟️', callback_data="premium_info"),
+                    ],[
+                        InlineKeyboardButton('🍁 Update Channel 🍁', url=UPDATE_CHNL_LNK)
                     ]]
             reply_markup = InlineKeyboardMarkup(buttons)
             current_time = datetime.now(TZ)
@@ -175,6 +177,8 @@ async def start(client, message):
             buttons = [[
                         InlineKeyboardButton('Hᴇʟᴘ 📢', callback_data='help'),
                         InlineKeyboardButton('Uᴘɢʀᴀᴅᴇ 🎟️', callback_data="premium_info"),
+                    ],[
+                        InlineKeyboardButton('🍁 Update Channel 🍁', url=UPDATE_CHNL_LNK)
                     ]]
             reply_markup = InlineKeyboardMarkup(buttons)
             current_time = datetime.now(TZ)
