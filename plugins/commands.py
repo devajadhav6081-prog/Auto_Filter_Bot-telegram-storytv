@@ -1772,6 +1772,10 @@ async def redeem_prime_code(client, message):
             "Unlimited users (one redemption per user)"
             if unlimited_uses else f"{remaining_slots}/{max_slots}"
         )
+        code_access_text = (
+            "Unlimited users, one use each"
+            if unlimited_uses else f"{remaining_slots}/{max_slots} slots left"
+        )
         display_name = html.escape(user.first_name or "User")
         await db.update_user({
             "id": user_id,
@@ -1806,7 +1810,7 @@ async def redeem_prime_code(client, message):
             f"Activated: {now.strftime('%d-%m-%Y %H:%M:%S')}\n"
             f"Expires: {expiry.strftime('%d-%m-%Y %H:%M:%S')}\n"
             f"Plan: {duration_days} days | {daily_limit} files/day | {total_limit} files total\n"
-            f"Code access: {'Unlimited users, one use each' if unlimited_uses else f'{remaining_slots}/{max_slots} slots left'}"
+            f"Code access: {code_access_text}"
         )
     except Exception as e:
         logger.exception("Prime redeem failed for user %s", user_id)
