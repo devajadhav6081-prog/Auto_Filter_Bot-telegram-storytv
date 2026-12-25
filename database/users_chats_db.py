@@ -276,6 +276,24 @@ class Database:
         })
         return True
 
+    async def create_day_free_code(self, code, created_by, duration_days, daily_limit=5):
+        """Create an admin-controlled reusable-by-many trial code."""
+        code = str(code).strip().upper()
+        if await self.codes.find_one({"code": code}):
+            return False
+        await self.codes.insert_one({
+            "code": code,
+            "duration_days": int(duration_days),
+            "daily_limit": int(daily_limit),
+            "max_uses": 2147483647,
+            "uses": 0,
+            "used_by": [],
+            "created_by": int(created_by),
+            "created_at": datetime.datetime.now(),
+            "unlimited_uses": True
+        })
+        return True
+
     async def expire_redeem_code(self, code):
         """Disable a redeem code and revoke Prime memberships granted by it."""
         code = str(code).strip().upper()
@@ -311,42 +329,15 @@ class Database:
         return code_doc
 
     async def redeem_prime_code(self, code, user_id):
-        """Redeem a normal limited code or a reusable-by-many DAY-FREE trial code."""
+        """Redeem only a code that an admin has explicitly created."""
         code = str(code).strip().upper()
         code_doc = await self.codes.find_one({"code": code, "disabled": {"$ne": True}})
-
-        # DAY-FREE codes are created automatically on first use. Each Telegram
-        # user can redeem each exact code once, while different users can share it.
-        is_day_free = False
-        if not code_doc and code.endswith("DAY-FREE"):
-            day_text = code[:-8]
-            if day_text.isdigit() and 1 <= int(day_text) <= 365:
-                duration_days = int(day_text)
-                is_day_free = True
-                await self.codes.update_one(
-                    {"code": code},
-                    {"$setOnInsert": {
-                        "code": code,
-                        "duration_days": duration_days,
-                        "daily_limit": 5,
-                        "max_uses": 2147483647,
-                        "uses": 0,
-                        "used_by": [],
-                        "created_by": 0,
-                        "created_at": datetime.datetime.now(),
-                        "unlimited_uses": True
-                    }},
-                    upsert=True
-                )
-                code_doc = await self.codes.find_one({"code": code, "disabled": {"$ne": True}})
-        elif code_doc:
-            is_day_free = bool(code_doc.get("unlimited_uses", False))
-
         if not code_doc:
             return False
 
         max_uses = int(code_doc.get("max_uses", 5))
         duration_days = int(code_doc.get("duration_days", 7))
+        is_day_free = bool(code_doc.get("unlimited_uses", False))
         result = await self.codes.update_one(
             {
                 "code": code,
