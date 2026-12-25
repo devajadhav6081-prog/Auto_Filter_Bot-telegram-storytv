@@ -1640,10 +1640,10 @@ async def clean_groups_handler(client, message):
 async def add_redeem_code(client, message):
     if len(message.command) == 2:
         trial_code = message.command[1].strip().upper()
-        match = re.fullmatch(r"(\\d{1,3})DAY-FREE", trial_code)
+        match = re.fullmatch(r"(\d{1,3})DAY-FREE", trial_code)
         if not match:
             return await message.reply_text(
-                "Usage:\\n/add_redeem 1DAY-FREE\\n/add_redeem 2DAY-FREE\\n"
+                "Usage:\n/add_redeem 1DAY-FREE\n/add_redeem 2DAY-FREE\n"
                 "Ya regular code ke liye: /add_redeem USERS DAYS [FILES_PER_DAY]"
             )
         duration_days = int(match.group(1))
@@ -1658,13 +1658,13 @@ async def add_redeem_code(client, message):
                     f"⚠️ Code <code>{trial_code}</code> pehle se bana hua hai. Naya code banane ke liye alag naam use karo."
                 )
             return await message.reply_text(
-                "<b>🎉 DAY-FREE CODE CREATED!</b>\\n\\n"
-                f"🔑 <b>Code:</b> <code>{trial_code}</code>\\n"
-                f"⏳ <b>Duration:</b> {duration_days} day(s) per user\\n"
-                "👥 <b>Allowed users:</b> Unlimited different users\\n"
-                "🔒 <b>Per-user use:</b> One time only\\n"
-                "📥 <b>Daily file limit:</b> 5\\n\\n"
-                f"Users can activate it with: <code>/redeem {trial_code}</code>\\n"
+                "<b>🎉 DAY-FREE CODE CREATED!</b>\n\n"
+                f"🔑 <b>Code:</b> <code>{trial_code}</code>\n"
+                f"⏳ <b>Duration:</b> {duration_days} day(s) per user\n"
+                "👥 <b>Allowed users:</b> Unlimited different users\n"
+                "🔒 <b>Per-user use:</b> One time only\n"
+                "📥 <b>Daily file limit:</b> 5\n\n"
+                f"Users can activate it with: <code>/redeem {trial_code}</code>\n"
                 f"Disable it anytime: <code>/expire_redeem {trial_code}</code>"
             )
         except Exception as e:
@@ -1673,9 +1673,9 @@ async def add_redeem_code(client, message):
 
     if len(message.command) not in (3, 4):
         return await message.reply_text(
-            "Usage:\\n/add_redeem 1DAY-FREE  (admin-created reusable trial code)\\n"
-            "/add_redeem USERS DAYS  (regular: 5 files/day)\\n"
-            "/add_redeem USERS DAYS FILES_PER_DAY  (custom daily limit)\\n"
+            "Usage:\n/add_redeem 1DAY-FREE  (admin-created reusable trial code)\n"
+            "/add_redeem USERS DAYS  (regular: 5 files/day)\n"
+            "/add_redeem USERS DAYS FILES_PER_DAY  (custom daily limit)\n"
             "Example: /add_redeem 1 3 4"
         )
     try:
@@ -1709,7 +1709,7 @@ async def add_redeem_code(client, message):
 async def expire_redeem_code(client, message):
     if len(message.command) != 2:
         return await message.reply_text(
-            "Usage: /expire_redeem CODE\\nExample: /expire_redeem PRIME-XXXXXXXXXX"
+            "Usage: /expire_redeem CODE\nExample: /expire_redeem PRIME-XXXXXXXXXX"
         )
     code = message.command[1].strip().upper()
     try:
@@ -1755,7 +1755,7 @@ async def expire_redeem_code(client, message):
 @Client.on_message(filters.command("setprimelimit") & filters.user(ADMINS))
 async def set_prime_daily_limit(client, message):
     if len(message.command) != 3:
-        return await message.reply_text("Usage: /setprimelimit USER_ID FILES_PER_DAY\\nExample: /setprimelimit 123456789 10")
+        return await message.reply_text("Usage: /setprimelimit USER_ID FILES_PER_DAY\nExample: /setprimelimit 123456789 10")
     try:
         target_id, daily_limit = int(message.command[1]), int(message.command[2])
         if target_id <= 0 or not 1 <= daily_limit <= 1000:
@@ -1767,8 +1767,8 @@ async def set_prime_daily_limit(client, message):
         total_limit = duration_days * daily_limit
         await db.set_prime_daily_limit(target_id, daily_limit, total_limit)
         await message.reply_text(
-            f"✅ User <code>{target_id}</code> ka Prime limit update ho gaya.\\n"
-            f"Daily: {daily_limit} files\\nTotal membership: {total_limit} files."
+            f"✅ User <code>{target_id}</code> ka Prime limit update ho gaya.\n"
+            f"Daily: {daily_limit} files\nTotal membership: {total_limit} files."
         )
     except ValueError as e:
         await message.reply_text(f"⚠️ {e}")
