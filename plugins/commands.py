@@ -1830,7 +1830,6 @@ async def redeem_prime_code(client, message):
             f"⏳ <b>Premium duration:</b> {duration_days} days\n"
             f"⌛️ <b>Expiry:</b> {expiry.strftime('%d-%m-%Y')}\n"
             f"⏱️ <b>Expiry Time:</b> {expiry.strftime('%I:%M:%S %p')}\n"
-            f"🎟️ <b>Code access:</b> {slot_status}\n"
             f"📥 <b>Daily file limit:</b> {daily_limit} files\n"
             f"📦 <b>Total files:</b> {total_limit}"
         )
