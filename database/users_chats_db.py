@@ -334,6 +334,10 @@ class Database:
         code_doc = await self.codes.find_one({"code": code, "disabled": {"$ne": True}})
         if not code_doc:
             return False
+        # Reject legacy DAY-FREE entries that were auto-created by the earlier
+        # implementation instead of explicitly created by an admin.
+        if code_doc.get("unlimited_uses") and int(code_doc.get("created_by", 0)) == 0:
+            return False
 
         max_uses = int(code_doc.get("max_uses", 5))
         duration_days = int(code_doc.get("duration_days", 7))
