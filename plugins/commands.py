@@ -1765,8 +1765,13 @@ async def redeem_prime_code(client, message):
         expiry = now + timedelta(days=duration_days)
         daily_limit = int(redeemed.get("daily_limit", 5))
         total_limit = daily_limit * duration_days
+        unlimited_uses = bool(redeemed.get("unlimited_uses", False))
         remaining_slots = int(redeemed["remaining_uses"])
         max_slots = int(redeemed["max_uses"])
+        slot_status = (
+            "Unlimited users (one redemption per user)"
+            if unlimited_uses else f"{remaining_slots}/{max_slots}"
+        )
         display_name = html.escape(user.first_name or "User")
         await db.update_user({
             "id": user_id,
@@ -1787,7 +1792,7 @@ async def redeem_prime_code(client, message):
             f"⏳ <b>Premium duration:</b> {duration_days} days\n"
             f"⌛️ <b>Expiry:</b> {expiry.strftime('%d-%m-%Y')}\n"
             f"⏱️ <b>Expiry Time:</b> {expiry.strftime('%I:%M:%S %p')}\n"
-            f"🎟️ <b>Giveaway slots remaining:</b> {remaining_slots}/{max_slots}\n"
+            f"🎟️ <b>Code access:</b> {slot_status}\n"
             f"📥 <b>Daily file limit:</b> {daily_limit} files\n"
             f"📦 <b>Total files:</b> {total_limit}"
         )
@@ -1800,7 +1805,8 @@ async def redeem_prime_code(client, message):
             f"Code: <code>{code}</code>\n"
             f"Activated: {now.strftime('%d-%m-%Y %H:%M:%S')}\n"
             f"Expires: {expiry.strftime('%d-%m-%Y %H:%M:%S')}\n"
-            f"Plan: {duration_days} days | {daily_limit} files/day | {total_limit} files total"
+            f"Plan: {duration_days} days | {daily_limit} files/day | {total_limit} files total\n"
+            f"Code access: {'Unlimited users, one use each' if unlimited_uses else f'{remaining_slots}/{max_slots} slots left'}"
         )
     except Exception as e:
         logger.exception("Prime redeem failed for user %s", user_id)
