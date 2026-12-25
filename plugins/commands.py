@@ -1638,10 +1638,44 @@ async def clean_groups_handler(client, message):
 
 @Client.on_message(filters.command("add_redeem") & filters.user(ADMINS))
 async def add_redeem_code(client, message):
+    if len(message.command) == 2:
+        trial_code = message.command[1].strip().upper()
+        match = re.fullmatch(r"(\\d{1,3})DAY-FREE", trial_code)
+        if not match:
+            return await message.reply_text(
+                "Usage:\\n/add_redeem 1DAY-FREE\\n/add_redeem 2DAY-FREE\\n"
+                "Ya regular code ke liye: /add_redeem USERS DAYS [FILES_PER_DAY]"
+            )
+        duration_days = int(match.group(1))
+        if not 1 <= duration_days <= 365:
+            return await message.reply_text("⚠️ DAY-FREE duration 1 se 365 days ke beech honi chahiye.")
+        try:
+            created = await db.create_day_free_code(
+                trial_code, message.from_user.id, duration_days, daily_limit=5
+            )
+            if not created:
+                return await message.reply_text(
+                    f"⚠️ Code <code>{trial_code}</code> pehle se bana hua hai. Naya code banane ke liye alag naam use karo."
+                )
+            return await message.reply_text(
+                "<b>🎉 DAY-FREE CODE CREATED!</b>\\n\\n"
+                f"🔑 <b>Code:</b> <code>{trial_code}</code>\\n"
+                f"⏳ <b>Duration:</b> {duration_days} day(s) per user\\n"
+                "👥 <b>Allowed users:</b> Unlimited different users\\n"
+                "🔒 <b>Per-user use:</b> One time only\\n"
+                "📥 <b>Daily file limit:</b> 5\\n\\n"
+                f"Users can activate it with: <code>/redeem {trial_code}</code>\\n"
+                f"Disable it anytime: <code>/expire_redeem {trial_code}</code>"
+            )
+        except Exception as e:
+            logger.exception("Could not create DAY-FREE redeem code")
+            return await message.reply_text(f"⚠️ Code create nahi hua: {e}")
+
     if len(message.command) not in (3, 4):
         return await message.reply_text(
-            "Usage:\n/add_redeem USERS DAYS  (regular: 5 files/day)\n"
-            "/add_redeem USERS DAYS FILES_PER_DAY  (custom daily limit)\n"
+            "Usage:\\n/add_redeem 1DAY-FREE  (admin-created reusable trial code)\\n"
+            "/add_redeem USERS DAYS  (regular: 5 files/day)\\n"
+            "/add_redeem USERS DAYS FILES_PER_DAY  (custom daily limit)\\n"
             "Example: /add_redeem 1 3 4"
         )
     try:
