@@ -384,7 +384,7 @@ class Database:
         return True
 
     async def consume_prime_file_quota(self, user_id):
-        """Enforce a per-user daily cap and a duration-scaled total Prime allowance."""
+        """Enforce a calendar-day Prime cap and a duration-scaled total allowance."""
         user_id = int(user_id)
         user = await self.get_user(user_id)
         if not user:
@@ -395,46 +395,33 @@ class Database:
             return False, 0, int(user.get("prime_daily_limit", 5))
         now = datetime.datetime.now(expiry.tzinfo) if expiry.tzinfo else datetime.datetime.now()
         daily_limit = max(1, int(user.get("prime_daily_limit", 5)))
-        duration_days = max(1, int(user.get("prime_duration_days", 7)))
-        total_limit = max(1, int(user.get("prime_total_limit", daily_limit * duration_days)))
+        total_limit = max(1, int(user.get("prime_total_limit", daily_limit * max(1, int(user.get("prime_duration_days", 7))))))
         if now > expiry:
             return False, int(user.get("prime_quota_count", 0)), daily_limit
 
-        started = user.get("prime_started_at")
-        if not isinstance(started, datetime.datetime):
-            started = now
-            await self.users.update_one(
-                {"id": user_id, "prime_started_at": {"$exists": False}},
-                {"$set": {
-                    "prime_started_at": started,
-                    "prime_quota_period": 0,
-                    "prime_quota_count": 0,
-                    "prime_files_total": 0
-                }}
-            )
-            user = await self.get_user(user_id)
-            started = user.get("prime_started_at", started)
+        # Reset at midnight in the configured bot timezone, not 24 hours after activation.
+        today = datetime.datetime.now(tz=TZ).date().isoformat()
+        await self.users.update_one(
+            {"id": user_id, "prime_quota_date": {"$ne": today}},
+            {"$set": {"prime_quota_date": today, "prime_quota_count": 0}}
+        )
 
-        now = datetime.datetime.now(started.tzinfo) if started.tzinfo else datetime.datetime.now()
-        period = max(0, int((now - started).total_seconds() // 86400))
         if "prime_files_total" not in user:
             await self.users.update_one(
                 {"id": user_id, "prime_files_total": {"$exists": False}},
                 {"$set": {"prime_files_total": 0}}
             )
-            user = await self.get_user(user_id)
-        total = int((user or {}).get("prime_files_total", 0))
-        if period >= duration_days or total >= total_limit:
-            return False, int(user.get("prime_quota_count", 0)), daily_limit
 
-        await self.users.update_one(
-            {"id": user_id, "prime_quota_period": {"$ne": period}},
-            {"$set": {"prime_quota_period": period, "prime_quota_count": 0}}
-        )
+        current = await self.get_user(user_id)
+        total = int((current or {}).get("prime_files_total", 0))
+        used = int((current or {}).get("prime_quota_count", 0))
+        if total >= total_limit:
+            return False, used, daily_limit
+
         result = await self.users.update_one(
             {
                 "id": user_id,
-                "prime_quota_period": period,
+                "prime_quota_date": today,
                 "prime_quota_count": {"$lt": daily_limit},
                 "prime_files_total": {"$lt": total_limit}
             },
