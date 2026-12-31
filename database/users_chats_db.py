@@ -276,56 +276,45 @@ class Database:
         })
         return True
 
-    async def create_day_free_code(self, code, created_by, duration_days, daily_limit=5):
-        """Create an admin-controlled reusable-by-many trial code."""
+    async def create_day_free_code(self, code, created_by, duration_days, daily_limit=5, max_uses=2147483647):
+        """Create or re-issue a named code as a fresh redemption cycle."""
         code = str(code).strip().upper()
-        if await self.codes.find_one({"code": code}):
-            return False
-        await self.codes.insert_one({
-            "code": code,
-            "duration_days": int(duration_days),
-            "daily_limit": int(daily_limit),
-            "max_uses": 2147483647,
-            "uses": 0,
-            "used_by": [],
-            "created_by": int(created_by),
-            "created_at": datetime.datetime.now(),
-            "unlimited_uses": True
-        })
+        max_uses = int(max_uses)
+        duration_days = int(duration_days)
+        daily_limit = int(daily_limit)
+        now = datetime.datetime.now()
+        # Re-issuing a disabled code resets its old redemption history so
+        # previous users may redeem again only after the admin creates it anew.
+        await self.codes.update_one(
+            {"code": code},
+            {"$set": {
+                "code": code,
+                "duration_days": duration_days,
+                "daily_limit": daily_limit,
+                "max_uses": max_uses,
+                "uses": 0,
+                "used_by": [],
+                "created_by": int(created_by),
+                "created_at": now,
+                "unlimited_uses": max_uses >= 2147483647,
+                "disabled": False
+            }, "$unset": {"disabled_at": ""}},
+            upsert=True
+        )
         return True
 
     async def expire_redeem_code(self, code):
-        """Disable a redeem code and revoke Prime memberships granted by it."""
+        """Disable future redemptions; existing memberships keep their expiry."""
         code = str(code).strip().upper()
         code_doc = await self.codes.find_one({"code": code})
-        if not code_doc:
+        if not code_doc or code_doc.get("disabled") is True:
             return None
-
         now = datetime.datetime.now()
         await self.codes.update_one(
-            {"code": code},
+            {"code": code, "disabled": {"$ne": True}},
             {"$set": {"disabled": True, "disabled_at": now}}
         )
-
-        # Revoke every membership activated with this exact redeem code.
-        matching_users = self.users.find(
-            {"prime_redeem_code": code, "expiry_time": {"$ne": None}},
-            {"id": 1}
-        )
-        user_ids = []
-        async for user in matching_users:
-            if user.get("id") is not None:
-                user_ids.append(int(user["id"]))
-
-        revoked = await self.users.update_many(
-            {"prime_redeem_code": code, "expiry_time": {"$ne": None}},
-            {"$set": {"expiry_time": None, "prime_revoked_at": now}}
-        )
-        for user_id in user_ids:
-            self._prem_cache.pop(user_id, None)
-
-        code_doc["revoked_users"] = revoked.modified_count
-        code_doc["revoked_user_ids"] = user_ids
+        code_doc["disabled"] = True
         return code_doc
 
     async def redeem_prime_code(self, code, user_id):
