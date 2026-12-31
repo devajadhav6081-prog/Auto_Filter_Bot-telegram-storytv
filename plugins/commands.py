@@ -1688,13 +1688,13 @@ async def add_redeem_code(client, message):
             total_limit = duration_days * daily_limit
             users_label = "Unlimited" if unlimited else str(max_uses)
             return await message.reply_text(
-                "<b>🎉 CUSTOM REDEEM CODE CREATED!</b>\\n\\n"
-                f"🔑 <b>Code:</b> <code>{code}</code>\\n"
-                f"👥 <b>Allowed users:</b> {users_label}\\n"
-                f"⏳ <b>Premium duration:</b> {duration_days} days per user\\n"
-                f"📥 <b>Daily file limit:</b> {daily_limit}\\n"
-                f"📦 <b>Total file allowance:</b> {total_limit} per user\\n\\n"
-                f"Redeem: <code>/redeem {code}</code>\\n"
+                "<b>🎉 CUSTOM REDEEM CODE CREATED!</b>\n\n"
+                f"🔑 <b>Code:</b> <code>{code}</code>\n"
+                f"👥 <b>Allowed users:</b> {users_label}\n"
+                f"⏳ <b>Premium duration:</b> {duration_days} days per user\n"
+                f"📥 <b>Daily file limit:</b> {daily_limit}\n"
+                f"📦 <b>Total file allowance:</b> {total_limit} per user\n\n"
+                f"Redeem: <code>/redeem {code}</code>\n"
                 f"Disable: <code>/expire_redeem {code}</code>"
             )
         except ValueError as e:
@@ -1706,12 +1706,12 @@ async def add_redeem_code(client, message):
     # Backward-compatible named DAY-FREE command: /add_redeem 1DAY-FREE
     if len(message.command) == 2:
         trial_code = message.command[1].strip().upper()
-        match = re.fullmatch(r"(\\d{1,3})DAY-FREE", trial_code)
+        match = re.fullmatch(r"(\d{1,3})DAY-FREE", trial_code)
         if not match:
             return await message.reply_text(
-                "Usage:\\n/add_redeem CODE USERS DAYS FILES_PER_DAY\\n"
-                "Example: /add_redeem HAPPYNEWYEAR2027 100 7 10\\n"
-                "Unlimited users: /add_redeem HAPPYNEWYEAR2027 unlimited 7 10\\n"
+                "Usage:\n/add_redeem CODE USERS DAYS FILES_PER_DAY\n"
+                "Example: /add_redeem HAPPYNEWYEAR2027 100 7 10\n"
+                "Unlimited users: /add_redeem HAPPYNEWYEAR2027 unlimited 7 10\n"
                 "Old format: /add_redeem 1DAY-FREE"
             )
         duration_days = int(match.group(1))
@@ -1724,12 +1724,12 @@ async def add_redeem_code(client, message):
             if not created:
                 return await message.reply_text("⚠️ Code create nahi ho paya.")
             return await message.reply_text(
-                "<b>🎉 DAY-FREE CODE CREATED!</b>\\n\\n"
-                f"🔑 <b>Code:</b> <code>{trial_code}</code>\\n"
-                f"⏳ <b>Duration:</b> {duration_days} day(s) per user\\n"
-                "👥 <b>Allowed users:</b> Unlimited\\n"
-                "📥 <b>Daily file limit:</b> 5\\n\\n"
-                f"Redeem: <code>/redeem {trial_code}</code>\\n"
+                "<b>🎉 DAY-FREE CODE CREATED!</b>\n\n"
+                f"🔑 <b>Code:</b> <code>{trial_code}</code>\n"
+                f"⏳ <b>Duration:</b> {duration_days} day(s) per user\n"
+                "👥 <b>Allowed users:</b> Unlimited\n"
+                "📥 <b>Daily file limit:</b> 5\n\n"
+                f"Redeem: <code>/redeem {trial_code}</code>\n"
                 f"Disable: <code>/expire_redeem {trial_code}</code>"
             )
         except Exception:
@@ -1738,9 +1738,9 @@ async def add_redeem_code(client, message):
 
     if len(message.command) not in (3, 4):
         return await message.reply_text(
-            "Usage:\\n/add_redeem CODE USERS DAYS FILES_PER_DAY\\n"
-            "Example: /add_redeem HAPPYNEWYEAR2027 100 7 10\\n"
-            "Unlimited users: /add_redeem HAPPYNEWYEAR2027 unlimited 7 10\\n"
+            "Usage:\n/add_redeem CODE USERS DAYS FILES_PER_DAY\n"
+            "Example: /add_redeem HAPPYNEWYEAR2027 100 7 10\n"
+            "Unlimited users: /add_redeem HAPPYNEWYEAR2027 unlimited 7 10\n"
             "Old random-code format: /add_redeem USERS DAYS [FILES_PER_DAY]"
         )
     try:
@@ -1752,13 +1752,13 @@ async def add_redeem_code(client, message):
         await db.create_redeem_code(code, message.from_user.id, max_uses, duration_days, daily_limit)
         total_limit = duration_days * daily_limit
         await message.reply_text(
-            f"<b>🎉 {duration_days}-DAY PREMIUM CODE CREATED!</b>\\n\\n"
-            f"🔑 <b>Code:</b> <code>{code}</code>\\n"
-            f"👥 <b>Allowed users:</b> <code>{max_uses}</code>\\n"
-            f"⏳ <b>Premium per user:</b> <code>{duration_days} days</code>\\n"
-            f"📥 <b>Daily video limit:</b> <code>{daily_limit}</code>\\n"
-            f"📦 <b>Total possible videos per user:</b> <code>{total_limit}</code>\\n"
-            f"📊 <b>Redeemed:</b> <code>0/{max_uses}</code>\\n\\n"
+            f"<b>🎉 {duration_days}-DAY PREMIUM CODE CREATED!</b>\n\n"
+            f"🔑 <b>Code:</b> <code>{code}</code>\n"
+            f"👥 <b>Allowed users:</b> <code>{max_uses}</code>\n"
+            f"⏳ <b>Premium per user:</b> <code>{duration_days} days</code>\n"
+            f"📥 <b>Daily video limit:</b> <code>{daily_limit}</code>\n"
+            f"📦 <b>Total possible videos per user:</b> <code>{total_limit}</code>\n"
+            f"📊 <b>Redeemed:</b> <code>0/{max_uses}</code>\n\n"
             f"Each user can redeem once per code."
         )
     except ValueError as e:
