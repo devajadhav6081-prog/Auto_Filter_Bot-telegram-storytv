@@ -45,16 +45,34 @@ async def expire_redeem_code(client, message):
         expired = await db.expire_redeem_code(code)
         if not expired:
             return await message.reply_text("❌ Code nahi mila, ya pehle hi disable hai.")
-        uses = int(expired.get("uses", 0))
+
+        used_users = list(dict.fromkeys(int(uid) for uid in expired.get("used_by", []) if str(uid).isdigit()))
+        notice = (
+            "<b>📢 Redeem Code Update</b>\\n\\n"
+            f"🔑 Code: <code>{code}</code> ab disable kar diya gaya hai.\\n"
+            "Is code se ab koi naya redemption nahi ho sakta.\\n"
+            "Aapka pehle se active Premium apni original expiry tak valid rahega."
+        )
+        sent = 0
+        failed = 0
+        for user_id in used_users:
+            try:
+                await client.send_message(chat_id=user_id, text=notice, parse_mode=enums.ParseMode.HTML)
+                sent += 1
+            except Exception as notify_error:
+                failed += 1
+                logger.warning("Could not notify user %s about expired redeem code %s: %s", user_id, code, notify_error)
+
+        uses = int(expired.get("uses", len(used_users)))
         max_uses = int(expired.get("max_uses", 0))
         users_label = "Unlimited" if max_uses >= 2147483647 else str(max_uses)
         await message.reply_text(
             "<b>✅ Redeem Code Disabled</b>\\n\\n"
             f"🔑 Code: <code>{code}</code>\\n"
             f"📊 Redeemed: {uses}/{users_label}\\n"
-            "Ab koi naya user is code ko redeem nahi kar sakta.\\n"
-            "Pehle se active Premium apni original expiry tak chalta rahega.\\n"
-            "Same code ko dobara /add_redeem se banane par fresh code cycle shuru hoga."
+            f"📨 User notifications sent: {sent}\\n"
+            f"⚠️ Failed to notify: {failed}\\n"
+            "Pehle se active Premium apni original expiry tak chalta rahega."
         )
     except Exception:
         logger.exception("Could not expire Prime redeem code")
