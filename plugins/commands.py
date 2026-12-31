@@ -1,3 +1,30 @@
+@Client.on_message(filters.command("expire_redeem") & filters.user(ADMINS))
+async def expire_redeem_code(client, message):
+    if len(message.command) != 2:
+        return await message.reply_text(
+            "Usage: /expire_redeem CODE\\nExample: /expire_redeem HAPPYNEWYEAR2027"
+        )
+    code = message.command[1].strip().upper()
+    try:
+        expired = await db.expire_redeem_code(code)
+        if not expired:
+            return await message.reply_text("❌ Code nahi mila, ya pehle hi disable hai.")
+        uses = int(expired.get("uses", 0))
+        max_uses = int(expired.get("max_uses", 0))
+        users_label = "Unlimited" if max_uses >= 2147483647 else str(max_uses)
+        await message.reply_text(
+            "<b>✅ Redeem Code Disabled</b>\\n\\n"
+            f"🔑 Code: <code>{code}</code>\\n"
+            f"📊 Redeemed: {uses}/{users_label}\\n"
+            "Ab koi naya user is code ko redeem nahi kar sakta.\\n"
+            "Pehle se active Premium apni original expiry tak chalta rahega.\\n"
+            "Same code ko dobara /add_redeem se banane par fresh code cycle shuru hoga."
+        )
+    except Exception:
+        logger.exception("Could not expire Prime redeem code")
+        await message.reply_text("⚠️ Code disable nahi ho paya. Dobara try karein.")
+
+
 import os
 import re
 import base64
@@ -1638,13 +1665,54 @@ async def clean_groups_handler(client, message):
 
 @Client.on_message(filters.command("add_redeem") & filters.user(ADMINS))
 async def add_redeem_code(client, message):
+    # Named custom code: /add_redeem CODE USERS DAYS FILES_PER_DAY
+    # Use "unlimited" for an unlimited number of distinct users.
+    if len(message.command) == 5:
+        code = message.command[1].strip().upper()
+        users_arg = message.command[2].strip().lower()
+        try:
+            if not re.fullmatch(r"[A-Z0-9_-]{3,64}", code):
+                raise ValueError("Code mein 3-64 letters, numbers, _ ya - use karein.")
+            max_uses = 2147483647 if users_arg in ("unlimited", "all", "0") else int(users_arg)
+            duration_days = int(message.command[3])
+            daily_limit = int(message.command[4])
+            if not (1 <= max_uses <= 2147483647 and 1 <= duration_days <= 3650 and 1 <= daily_limit <= 1000):
+                raise ValueError("Users 1+ (ya unlimited), days 1-3650, daily files 1-1000 dein.")
+            unlimited = users_arg in ("unlimited", "all", "0")
+            created = await db.create_day_free_code(
+                code, message.from_user.id, duration_days,
+                daily_limit=daily_limit, max_uses=max_uses
+            )
+            if not created:
+                return await message.reply_text("⚠️ Code create nahi hua. Please dobara try karein.")
+            total_limit = duration_days * daily_limit
+            users_label = "Unlimited" if unlimited else str(max_uses)
+            return await message.reply_text(
+                "<b>🎉 CUSTOM REDEEM CODE CREATED!</b>\\n\\n"
+                f"🔑 <b>Code:</b> <code>{code}</code>\\n"
+                f"👥 <b>Allowed users:</b> {users_label}\\n"
+                f"⏳ <b>Premium duration:</b> {duration_days} days per user\\n"
+                f"📥 <b>Daily file limit:</b> {daily_limit}\\n"
+                f"📦 <b>Total file allowance:</b> {total_limit} per user\\n\\n"
+                f"Redeem: <code>/redeem {code}</code>\\n"
+                f"Disable: <code>/expire_redeem {code}</code>"
+            )
+        except ValueError as e:
+            return await message.reply_text(f"⚠️ Invalid values: {e}")
+        except Exception:
+            logger.exception("Could not create custom redeem code")
+            return await message.reply_text("⚠️ Code create nahi hua. Dobara try karein.")
+
+    # Backward-compatible named DAY-FREE command: /add_redeem 1DAY-FREE
     if len(message.command) == 2:
         trial_code = message.command[1].strip().upper()
-        match = re.fullmatch(r"(\d{1,3})DAY-FREE", trial_code)
+        match = re.fullmatch(r"(\\d{1,3})DAY-FREE", trial_code)
         if not match:
             return await message.reply_text(
-                "Usage:\n/add_redeem 1DAY-FREE\n/add_redeem 2DAY-FREE\n"
-                "Ya regular code ke liye: /add_redeem USERS DAYS [FILES_PER_DAY]"
+                "Usage:\\n/add_redeem CODE USERS DAYS FILES_PER_DAY\\n"
+                "Example: /add_redeem HAPPYNEWYEAR2027 100 7 10\\n"
+                "Unlimited users: /add_redeem HAPPYNEWYEAR2027 unlimited 7 10\\n"
+                "Old format: /add_redeem 1DAY-FREE"
             )
         duration_days = int(match.group(1))
         if not 1 <= duration_days <= 365:
@@ -1654,29 +1722,26 @@ async def add_redeem_code(client, message):
                 trial_code, message.from_user.id, duration_days, daily_limit=5
             )
             if not created:
-                return await message.reply_text(
-                    f"⚠️ Code <code>{trial_code}</code> pehle se bana hua hai. Naya code banane ke liye alag naam use karo."
-                )
+                return await message.reply_text("⚠️ Code create nahi ho paya.")
             return await message.reply_text(
-                "<b>🎉 DAY-FREE CODE CREATED!</b>\n\n"
-                f"🔑 <b>Code:</b> <code>{trial_code}</code>\n"
-                f"⏳ <b>Duration:</b> {duration_days} day(s) per user\n"
-                "👥 <b>Allowed users:</b> Unlimited different users\n"
-                "🔒 <b>Per-user use:</b> One time only\n"
-                "📥 <b>Daily file limit:</b> 5\n\n"
-                f"Users can activate it with: <code>/redeem {trial_code}</code>\n"
-                f"Disable it anytime: <code>/expire_redeem {trial_code}</code>"
+                "<b>🎉 DAY-FREE CODE CREATED!</b>\\n\\n"
+                f"🔑 <b>Code:</b> <code>{trial_code}</code>\\n"
+                f"⏳ <b>Duration:</b> {duration_days} day(s) per user\\n"
+                "👥 <b>Allowed users:</b> Unlimited\\n"
+                "📥 <b>Daily file limit:</b> 5\\n\\n"
+                f"Redeem: <code>/redeem {trial_code}</code>\\n"
+                f"Disable: <code>/expire_redeem {trial_code}</code>"
             )
-        except Exception as e:
+        except Exception:
             logger.exception("Could not create DAY-FREE redeem code")
-            return await message.reply_text(f"⚠️ Code create nahi hua: {e}")
+            return await message.reply_text("⚠️ Code create nahi hua. Dobara try karein.")
 
     if len(message.command) not in (3, 4):
         return await message.reply_text(
-            "Usage:\n/add_redeem 1DAY-FREE  (admin-created reusable trial code)\n"
-            "/add_redeem USERS DAYS  (regular: 5 files/day)\n"
-            "/add_redeem USERS DAYS FILES_PER_DAY  (custom daily limit)\n"
-            "Example: /add_redeem 1 3 4"
+            "Usage:\\n/add_redeem CODE USERS DAYS FILES_PER_DAY\\n"
+            "Example: /add_redeem HAPPYNEWYEAR2027 100 7 10\\n"
+            "Unlimited users: /add_redeem HAPPYNEWYEAR2027 unlimited 7 10\\n"
+            "Old random-code format: /add_redeem USERS DAYS [FILES_PER_DAY]"
         )
     try:
         max_uses, duration_days = int(message.command[1]), int(message.command[2])
@@ -1686,70 +1751,21 @@ async def add_redeem_code(client, message):
         code = "PRIME-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
         await db.create_redeem_code(code, message.from_user.id, max_uses, duration_days, daily_limit)
         total_limit = duration_days * daily_limit
-        plan_type = "CUSTOM" if len(message.command) == 4 else "REGULAR"
         await message.reply_text(
-            f"<b>🎉 {duration_days}-DAY {plan_type} PREMIUM CODE CREATED!</b>\n\n"
-            f"🔑 <b>Code:</b> <code>{code}</code>\n"
-            f"👥 <b>Allowed users:</b> <code>{max_uses}</code>\n"
-            f"⏳ <b>Premium per user:</b> <code>{duration_days} days</code>\n"
-            f"📥 <b>Daily video limit:</b> <code>{daily_limit}</code>\n"
-            f"📦 <b>Total possible videos per user:</b> <code>{total_limit}</code>\n"
-            f"📊 <b>Redeemed:</b> <code>0/{max_uses}</code>\n\n"
-            f"Share this code with {max_uses} different users. Each user should send:\n"
-            f"<code>/redeem {code}</code>"
+            f"<b>🎉 {duration_days}-DAY PREMIUM CODE CREATED!</b>\\n\\n"
+            f"🔑 <b>Code:</b> <code>{code}</code>\\n"
+            f"👥 <b>Allowed users:</b> <code>{max_uses}</code>\\n"
+            f"⏳ <b>Premium per user:</b> <code>{duration_days} days</code>\\n"
+            f"📥 <b>Daily video limit:</b> <code>{daily_limit}</code>\\n"
+            f"📦 <b>Total possible videos per user:</b> <code>{total_limit}</code>\\n"
+            f"📊 <b>Redeemed:</b> <code>0/{max_uses}</code>\\n\\n"
+            f"Each user can redeem once per code."
         )
     except ValueError as e:
         await message.reply_text(f"⚠️ Invalid values: {e}")
     except Exception as e:
         logger.exception("Could not create Prime redeem code")
         await message.reply_text(f"⚠️ Code create nahi hua: {e}")
-
-
-@Client.on_message(filters.command("expire_redeem") & filters.user(ADMINS))
-async def expire_redeem_code(client, message):
-    if len(message.command) != 2:
-        return await message.reply_text(
-            "Usage: /expire_redeem CODE\nExample: /expire_redeem PRIME-XXXXXXXXXX"
-        )
-    code = message.command[1].strip().upper()
-    try:
-        expired = await db.expire_redeem_code(code)
-        if not expired:
-            return await message.reply_text(
-                "❌ Code nahi mila, ya ye pehle hi expire/disable ho chuka hai."
-            )
-        uses = int(expired.get("uses", 0))
-        max_uses = int(expired.get("max_uses", 0))
-        await message.reply_text(
-            "<b>✅ Redeem Code Expired</b>\n\n"
-            f"Code: <code>{code}</code>\n"
-            f"Used: {uses}/{max_uses}\n"
-            "Ab koi naya user is code ko redeem nahi kar sakta.\n"
-            f"Revoked Prime memberships: {int(expired.get('revoked_users', 0))}\n"
-            "Is code se Prime lene wale sabhi users ka Prime turant expire kar diya gaya hai."
-        )
-        notified = 0
-        revoked_user_ids = expired.get("revoked_user_ids", [])
-        for member_id in revoked_user_ids:
-            try:
-                await client.send_message(
-                    chat_id=int(member_id),
-                    text=(
-                        "<b>⚠️ Your Premium membership has expired</b>\n\n"
-                        f"🎟️ Redeem code: <code>{code}</code>\n"
-                        "This redeem code was expired by the bot admin, so the Premium plan activated with it has also been ended.\n"
-                        "Your normal verification and file limits now apply."
-                    )
-                )
-                notified += 1
-            except Exception as notify_error:
-                logger.warning("Could not notify revoked Prime user %s: %s", member_id, notify_error)
-        await message.reply_text(
-            f"📩 Member notifications sent: {notified}/{len(revoked_user_ids)}"
-        )
-    except Exception:
-        logger.exception("Could not expire Prime redeem code")
-        await message.reply_text("⚠️ Code expire nahi ho paya. Dobara try karein.")
 
 
 @Client.on_message(filters.command("setprimelimit") & filters.user(ADMINS))
