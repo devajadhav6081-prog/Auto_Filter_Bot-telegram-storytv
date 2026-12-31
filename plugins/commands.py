@@ -51,7 +51,7 @@ async def expire_redeem_code(client, message):
             "<b>📢 Redeem Code Update</b>\\n\\n"
             f"🔑 Code: <code>{code}</code> ab disable kar diya gaya hai.\\n"
             "Is code se ab koi naya redemption nahi ho sakta.\\n"
-            "Aapka pehle se active Premium apni original expiry tak valid rahega."
+            "Aapka is code se mila Premium ab turant expire kar diya gaya hai."
         )
         sent = 0
         failed = 0
@@ -72,7 +72,7 @@ async def expire_redeem_code(client, message):
             f"📊 Redeemed: {uses}/{users_label}\\n"
             f"📨 User notifications sent: {sent}\\n"
             f"⚠️ Failed to notify: {failed}\\n"
-            "Pehle se active Premium apni original expiry tak chalta rahega."
+            f"🚫 Premium revoked: {int(expired.get('revoked_users', 0))} users."
         )
     except Exception:
         logger.exception("Could not expire Prime redeem code")
