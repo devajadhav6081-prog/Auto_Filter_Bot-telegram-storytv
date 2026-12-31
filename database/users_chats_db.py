@@ -307,17 +307,36 @@ class Database:
         return True
 
     async def expire_redeem_code(self, code):
-        """Disable future redemptions; existing memberships keep their expiry."""
+        """Disable a code and immediately revoke Prime granted by this code."""
         code = str(code).strip().upper()
         code_doc = await self.codes.find_one({"code": code})
         if not code_doc or code_doc.get("disabled") is True:
             return None
         now = datetime.datetime.now()
-        await self.codes.update_one(
+        result = await self.codes.update_one(
             {"code": code, "disabled": {"$ne": True}},
             {"$set": {"disabled": True, "disabled_at": now}}
         )
+        if result.modified_count != 1:
+            return None
+
+        # Revoke only memberships still attributed to this exact code.
+        # A later activation from another source/code is left untouched.
+        users = await self.users.find(
+            {"prime_activation_source": "redeem", "prime_redeem_code": code},
+            {"id": 1}
+        ).to_list(length=None)
+        await self.users.update_many(
+            {"prime_activation_source": "redeem", "prime_redeem_code": code},
+            {"$set": {"expiry_time": None},
+             "$unset": {"prime_activation_source": "", "prime_redeem_code": ""}}
+        )
+        for user in users:
+            if user.get("id") is not None:
+                self._prem_cache.pop(int(user["id"]), None)
+
         code_doc["disabled"] = True
+        code_doc["revoked_users"] = len(users)
         return code_doc
 
     async def redeem_prime_code(self, code, user_id):
