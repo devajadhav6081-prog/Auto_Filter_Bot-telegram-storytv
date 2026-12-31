@@ -283,8 +283,11 @@ class Database:
         duration_days = int(duration_days)
         daily_limit = int(daily_limit)
         now = datetime.datetime.now()
-        # Re-issuing a disabled code resets its old redemption history so
-        # previous users may redeem again only after the admin creates it anew.
+        existing = await self.codes.find_one({"code": code})
+        # An active code cannot be silently reset. Disable it first, then
+        # re-issuing it starts a fresh cycle and clears the previous used_by list.
+        if existing and existing.get("disabled") is not True:
+            return False
         await self.codes.update_one(
             {"code": code},
             {"$set": {
