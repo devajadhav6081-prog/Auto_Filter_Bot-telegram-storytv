@@ -1,30 +1,3 @@
-@Client.on_message(filters.command("expire_redeem") & filters.user(ADMINS))
-async def expire_redeem_code(client, message):
-    if len(message.command) != 2:
-        return await message.reply_text(
-            "Usage: /expire_redeem CODE\\nExample: /expire_redeem HAPPYNEWYEAR2027"
-        )
-    code = message.command[1].strip().upper()
-    try:
-        expired = await db.expire_redeem_code(code)
-        if not expired:
-            return await message.reply_text("❌ Code nahi mila, ya pehle hi disable hai.")
-        uses = int(expired.get("uses", 0))
-        max_uses = int(expired.get("max_uses", 0))
-        users_label = "Unlimited" if max_uses >= 2147483647 else str(max_uses)
-        await message.reply_text(
-            "<b>✅ Redeem Code Disabled</b>\\n\\n"
-            f"🔑 Code: <code>{code}</code>\\n"
-            f"📊 Redeemed: {uses}/{users_label}\\n"
-            "Ab koi naya user is code ko redeem nahi kar sakta.\\n"
-            "Pehle se active Premium apni original expiry tak chalta rahega.\\n"
-            "Same code ko dobara /add_redeem se banane par fresh code cycle shuru hoga."
-        )
-    except Exception:
-        logger.exception("Could not expire Prime redeem code")
-        await message.reply_text("⚠️ Code disable nahi ho paya. Dobara try karein.")
-
-
 import os
 import re
 import base64
@@ -59,6 +32,33 @@ logger = logging.getLogger(__name__)
 
 BATCH_FILES = {}
 REQUEST_INVITE_LINK_CACHE: dict[int, str] = {}
+
+
+@Client.on_message(filters.command("expire_redeem") & filters.user(ADMINS))
+async def expire_redeem_code(client, message):
+    if len(message.command) != 2:
+        return await message.reply_text(
+            "Usage: /expire_redeem CODE\\nExample: /expire_redeem HAPPYNEWYEAR2027"
+        )
+    code = message.command[1].strip().upper()
+    try:
+        expired = await db.expire_redeem_code(code)
+        if not expired:
+            return await message.reply_text("❌ Code nahi mila, ya pehle hi disable hai.")
+        uses = int(expired.get("uses", 0))
+        max_uses = int(expired.get("max_uses", 0))
+        users_label = "Unlimited" if max_uses >= 2147483647 else str(max_uses)
+        await message.reply_text(
+            "<b>✅ Redeem Code Disabled</b>\\n\\n"
+            f"🔑 Code: <code>{code}</code>\\n"
+            f"📊 Redeemed: {uses}/{users_label}\\n"
+            "Ab koi naya user is code ko redeem nahi kar sakta.\\n"
+            "Pehle se active Premium apni original expiry tak chalta rahega.\\n"
+            "Same code ko dobara /add_redeem se banane par fresh code cycle shuru hoga."
+        )
+    except Exception:
+        logger.exception("Could not expire Prime redeem code")
+        await message.reply_text("⚠️ Code disable nahi ho paya. Dobara try karein.")
 
 async def check_prime_download_quota(client, user_id: int):
     allowed, used, limit = await db.consume_prime_file_quota(user_id)
