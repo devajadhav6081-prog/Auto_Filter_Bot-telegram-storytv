@@ -1777,6 +1777,8 @@ async def add_redeem_code(client, message):
             f"📥 <b>Daily video limit:</b> <code>{daily_limit}</code>\n"
             f"📦 <b>Total possible videos per user:</b> <code>{total_limit}</code>\n"
             f"📊 <b>Redeemed:</b> <code>0/{max_uses}</code>\n\n"
+            f"🔗 <b>Redeem:</b> <code>/redeem {code}</code>\\n"
+            f"🚫 <b>Disable:</b> <code>/expire_redeem {code}</code>\\n\\n"
             f"Each user can redeem once per code."
         )
     except ValueError as e:
