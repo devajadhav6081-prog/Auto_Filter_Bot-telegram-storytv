@@ -48,10 +48,10 @@ async def expire_redeem_code(client, message):
 
         used_users = list(dict.fromkeys(int(uid) for uid in expired.get("used_by", []) if str(uid).isdigit()))
         notice = (
-            "<b>📢 Redeem Code Update</b>\\n\\n"
-            f"🔑 Code: <code>{code}</code> ab disable kar diya gaya hai.\\n"
-            "Is code se ab koi naya redemption nahi ho sakta.\\n"
-            "Aapka is code se mila Premium ab turant expire kar diya gaya hai."
+            "<b>⚠️ Your Premium membership has expired</b>\\n\\n"
+            f"🎟️ Redeem code: <code>{code}</code>\\n\\n"
+            "This redeem code was expired by the bot admin, so the Premium plan activated with it has also been ended.\\n"
+            "Your normal verification and file limits now apply."
         )
         sent = 0
         failed = 0
