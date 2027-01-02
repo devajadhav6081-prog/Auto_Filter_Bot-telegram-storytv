@@ -38,7 +38,7 @@ REQUEST_INVITE_LINK_CACHE: dict[int, str] = {}
 async def expire_redeem_code(client, message):
     if len(message.command) != 2:
         return await message.reply_text(
-            "Usage: /expire_redeem CODE\\nExample: /expire_redeem HAPPYNEWYEAR2027"
+            "Usage: /expire_redeem CODE\nExample: /expire_redeem HAPPYNEWYEAR2027"
         )
     code = message.command[1].strip().upper()
     try:
@@ -48,9 +48,9 @@ async def expire_redeem_code(client, message):
 
         used_users = list(dict.fromkeys(int(uid) for uid in expired.get("used_by", []) if str(uid).isdigit()))
         notice = (
-            "<b>⚠️ Your Premium membership has expired</b>\\n\\n"
-            f"🎟️ Redeem code: <code>{code}</code>\\n\\n"
-            "This redeem code was expired by the bot admin, so the Premium plan activated with it has also been ended.\\n"
+            "<b>⚠️ Your Premium membership has expired</b>\n\n"
+            f"🎟️ Redeem code: <code>{code}</code>\n\n"
+            "This redeem code was expired by the bot admin, so the Premium plan activated with it has also been ended.\n"
             "Your normal verification and file limits now apply."
         )
         sent = 0
@@ -67,11 +67,11 @@ async def expire_redeem_code(client, message):
         max_uses = int(expired.get("max_uses", 0))
         users_label = "Unlimited" if max_uses >= 2147483647 else str(max_uses)
         await message.reply_text(
-            "<b>✅ Redeem Code Disabled</b>\\n\\n"
-            f"🔑 Code: <code>{code}</code>\\n"
-            f"📊 Redeemed: {uses}/{users_label}\\n"
-            f"📨 User notifications sent: {sent}\\n"
-            f"⚠️ Failed to notify: {failed}\\n"
+            "<b>✅ Redeem Code Disabled</b>\n\n"
+            f"🔑 Code: <code>{code}</code>\n"
+            f"📊 Redeemed: {uses}/{users_label}\n"
+            f"📨 User notifications sent: {sent}\n"
+            f"⚠️ Failed to notify: {failed}\n"
             f"🚫 Premium revoked: {int(expired.get('revoked_users', 0))} users."
         )
     except Exception:
