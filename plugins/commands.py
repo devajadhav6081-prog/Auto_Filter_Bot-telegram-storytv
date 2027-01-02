@@ -1766,7 +1766,7 @@ async def add_redeem_code(client, message):
         daily_limit = int(message.command[3]) if len(message.command) == 4 else 5
         if not (1 <= max_uses <= 10000 and 1 <= duration_days <= 365 and 1 <= daily_limit <= 1000):
             raise ValueError("USERS 1-10000, DAYS 1-365 aur daily videos 1-1000 ke beech hone chahiye.")
-        code = "PRIME-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
+        code = "FilmsChor-" + "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
         await db.create_redeem_code(code, message.from_user.id, max_uses, duration_days, daily_limit)
         total_limit = duration_days * daily_limit
         await message.reply_text(
